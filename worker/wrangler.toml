@@ -1,0 +1,8 @@
+name = "sayitforme-worker"
+main = "src/index.ts"
+compatibility_date = "2024-03-01"
+
+[vars]
+GEMINI_MODEL = "gemini-3.8-flash"
+FALLBACK_MODEL = "gemini-4-hydrogen"
+AI_PROVIDER = "gemini"

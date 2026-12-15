@@ -1,0 +1,40 @@
+export type SceneType = 'rent' | 'refund' | 'marketplace' | 'work';
+
+export type ToneType = 'polite' | 'firm' | 'assertive';
+
+export type StrategyId = 'A' | 'B' | 'C';
+
+export type StrategyName =
+  | 'The Bridge Builder'
+  | 'The Clear Boundary'
+  | 'The Short Walk-Away';
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface GenerateRequestBody {
+  imageBase64?: string; // Data URL or base64 string from client
+  text?: string;        // Text conversation or screenshot context
+  scene: SceneType;     // rent | refund | marketplace | work
+  tone: ToneType;       // polite | firm | assertive
+  history?: ChatMessage[]; // Optional prior negotiation turns
+}
+
+export interface ReplyOption {
+  id: StrategyId;
+  strategy: StrategyName;
+  tag: string;
+  reply: string;
+}
+
+export interface GenerateResponseBody {
+  summary: string;
+  options: [ReplyOption, ReplyOption, ReplyOption];
+}
+
+export interface ApiErrorResponse {
+  error: string;
+  details?: unknown;
+}
