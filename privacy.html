@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAF6EE" />
+  <title>SayItForMe — Privacy Policy</title>
+  <style>
+    :root {
+      --cream: #FAF6EE;
+      --ink: #0F172A;
+      --muted: #475569;
+      --mustard: #FACC15;
+      --caramel: #EA580C;
+      --mint: #D1FAE5;
+      --mint-ink: #065F46;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 24px 18px 48px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+    .back:active { transform: translate(2px, 2px); box-shadow: none; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--mint);
+      color: var(--mint-ink);
+      font-weight: 800;
+      font-size: 12px;
+      box-shadow: 2px 2px 0 var(--ink);
+      white-space: nowrap;
+    }
+    header.hero {
+      background: #FFFFFF;
+      border: 2px solid var(--ink);
+      border-radius: 20px;
+      padding: 22px 20px;
+      box-shadow: 4px 4px 0 var(--ink);
+      margin-bottom: 18px;
+    }
+    header.hero h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    header.hero p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .lead {
+      background: var(--mint);
+      color: var(--mint-ink);
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 3px 3px 0 var(--ink);
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 2px solid var(--ink);
+      border-radius: 18px;
+      padding: 18px 18px 16px;
+      box-shadow: 3px 3px 0 var(--ink);
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 8px;
+      font-size: 16px;
+      line-height: 1.3;
+    }
+    .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--mustard);
+      border: 2px solid var(--ink);
+      box-shadow: 1px 1px 0 var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .card p {
+      margin: 8px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .card p strong { color: var(--ink); }
+    .card ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    .card li { margin: 5px 0; }
+    .card li strong { color: var(--ink); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--cream);
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .note {
+      background: var(--cream);
+      border: 2px dashed var(--ink);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    a.inline {
+      color: var(--caramel);
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    footer .disclaimer {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 11.5px;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="back" href="./">← Back to SayItForMe</a>
+      <span class="badge">🔒 Zero cloud storage</span>
+    </div>
+
+    <header class="hero">
+      <h1>Privacy Policy</h1>
+      <p>SayItForMe · Communication &amp; Negotiation Coach</p>
+      <p>Effective date: December 16, 2026</p>
+    </header>
+
+    <div class="lead">
+      SayItForMe is built to know as little about you as possible. No account, no sign-up, no cloud
+      database of your screenshots or conversations.
+    </div>
+
+    <section class="card">
+      <h2><span class="num">1</span> No Account, No Identity Collection</h2>
+      <p>
+        You can open the app and use it right away. We do <strong>not</strong> ask for your name, email
+        address, phone number, postal address, or any government-issued ID, and we do not offer or
+        require sign-in with any social or email account.
+      </p>
+      <div class="pill-row">
+        <span class="pill">No registration</span>
+        <span class="pill">No email required</span>
+        <span class="pill">No phone number</span>
+        <span class="pill">No user profile</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Screenshots &amp; Text You Share</h2>
+      <p>
+        When you attach a screenshot, it is first <strong>compressed locally on your device</strong>
+        (long edge reduced to at most 1080px, JPEG quality 0.7). Only that compressed copy is sent
+        to our AI processing endpoint for real-time analysis to draft the reply you asked for.
+      </p>
+      <p>
+        <strong>Images and text are never saved on any cloud server or database.</strong> They are
+        processed in memory for the current request only and are not retained after the reply is
+        returned. We do not store conversation history on our infrastructure, and we do not use your
+        screenshots or messages to train AI models.
+      </p>
+      <div class="note">
+        The same applies to any text you type or paste: it is used only to generate the reply shown
+        on your screen and is not written to a remote database.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> Data That Stays on Your Device</h2>
+      <p>The following items are stored <strong>only in your device&apos;s local storage</strong> and are never uploaded to us:</p>
+      <ul>
+        <li><strong>Saved Scripts</strong> — wordings you chose to bookmark for next time.</li>
+        <li><strong>Saved $ Tracker</strong> — amounts you logged as saved and your negotiation count.</li>
+        <li><strong>Report choices</strong> — replies you flagged, so they stay hidden on your device.</li>
+        <li><strong>Preferences</strong> — free tries used, subscription status on this device, default scene, and onboarding progress.</li>
+      </ul>
+      <p>
+        This data remains on your device until you delete individual items or use
+        <strong>Reset Local Data</strong> in Settings, which clears your saved scripts, Saved $
+        Tracker totals, and hidden reports.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span> No Keyboard Access, No Ads, No Tracking</h2>
+      <ul>
+        <li>SayItForMe <strong>does not install or request a custom keyboard</strong> and never asks for Full Access to your keyboard.</li>
+        <li>We do <strong>not</strong> show third-party advertisements and do not sell or rent personal information.</li>
+        <li>We do <strong>not</strong> use cross-app or cross-site advertising trackers to follow you.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">5</span> Service Providers</h2>
+      <p>
+        To generate replies, the compressed content of your current request is sent to an AI
+        processing provider and routed through our Cloudflare Workers edge endpoint. These providers
+        act only to process that request in real time on our behalf. Standard technical data (such as
+        an IP address or request time) may be processed transiently by the hosting network to deliver
+        the response and keep the service reliable; it is not used by us to identify you.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">6</span> Children&apos;s Privacy</h2>
+      <p>
+        SayItForMe is intended for adults and is not directed to children under 13 (or the minimum
+        age required in your region). Because we do not collect identity information or store
+        conversations, we do not knowingly maintain personal information about children.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">7</span> Your Choices &amp; Controls</h2>
+      <ul>
+        <li><strong>Delete any saved script</strong> from the Saved Scripts list or the Settings drawer.</li>
+        <li><strong>Hide any reply</strong> with the Report button — flagged replies are hidden locally right away.</li>
+        <li><strong>Reset Local Data</strong> in Settings to clear all saved scripts and local history on this device.</li>
+        <li>Clearing your browser or app storage, or deleting the app, also removes all local data.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">8</span> Changes to This Policy</h2>
+      <p>
+        If this policy changes, the updated version will be posted on this page with a new effective
+        date. Significant changes will be highlighted inside the app.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">9</span> Contact Us</h2>
+      <p>
+        Questions about privacy? Email us at
+        <a class="inline" href="mailto:__SUPPORT_EMAIL__?subject=SayItForMe%20Privacy">__SUPPORT_EMAIL__</a>.
+      </p>
+    </section>
+
+    <footer>
+      <div>SayItForMe v0.1.0 · Local-only storage · Effective December 16, 2026</div>
+      <div class="disclaimer">For communication reference only. Not legal or financial advice.</div>
+    </footer>
+  </div>
+</body>
+</html>

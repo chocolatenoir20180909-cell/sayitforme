@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, ChevronRight } from 'lucide-react';
 import { BotAvatar } from './BotAvatar';
 
@@ -10,6 +10,29 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [step, setStep] = useState<number>(1);
   const [typedText, setTypedText] = useState<string>('');
   const fullText = "My landlord is keeping my deposit...";
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Touch swipe: left -> next step, right -> previous step
+  const SWIPE_MIN_X = 56;
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    // Ignore mostly-vertical gestures so normal scrolling never flips pages
+    if (Math.abs(dx) < SWIPE_MIN_X || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if (dx < 0 && step < 3) {
+      setStep(step + 1);
+    } else if (dx > 0 && step > 1) {
+      setStep(step - 1);
+    }
+  };
 
   // Typewriter effect for step 1
   useEffect(() => {
@@ -37,7 +60,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#FAF6EE] text-[#0F172A] flex flex-col justify-between p-6 max-w-md mx-auto overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 bg-[#FAF6EE] text-[#0F172A] flex flex-col justify-between p-6 max-w-md mx-auto overflow-y-auto"
+      style={{ touchAction: 'pan-y' }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => { touchStartRef.current = null; }}
+    >
       {/* Top Header with Skip Button */}
       <div className="flex items-center justify-between pt-2">
         <div className="flex items-center gap-2">
@@ -86,7 +115,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               </div>
               <div className="bg-[#D1FAE5] border-2 border-[#0F172A] rounded-xl p-3 text-xs text-[#065F46] font-semibold shadow-[2px_2px_0px_#0F172A]">
                 <span className="text-[#065F46] font-extrabold block mb-1">⚡ High-EQ Counter:</span>
-                "Per my lease, normal wear-and-tear cleaning can't be deducted. Please send an itemized breakdown and return the full $1,200 by Friday."
+                "Per my lease, normal wear and tear can't be deducted. Please send an itemized breakdown and return the full $1,200 by Friday."
               </div>
             </div>
           </div>
@@ -107,7 +136,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
             </div>
 
             <h2 className="text-xl font-extrabold text-[#0F172A] text-center">
-              Master 4 High-Stakes Scenes
+              Master 4 High-Stakes Situations
             </h2>
 
             {/* 2x2 Scene Cards */}
@@ -130,7 +159,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               <div className="paper-card p-3">
                 <div className="text-xl mb-1">💼</div>
                 <div className="font-extrabold text-sm text-[#0F172A]">Workplace</div>
-                <div className="text-[11px] text-[#475569] mt-0.5">Saying no to overtime &amp; pushbacks</div>
+                <div className="text-[11px] text-[#475569] mt-0.5">Pushing back on overtime &amp; unfair asks</div>
               </div>
             </div>
           </div>

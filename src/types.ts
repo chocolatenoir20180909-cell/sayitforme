@@ -36,6 +36,7 @@ export interface GenerateResponseBody {
 
 export interface ApiErrorResponse {
   error: string;
+  code?: string;
   details?: unknown;
 }
 

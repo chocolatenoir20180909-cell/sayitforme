@@ -16,7 +16,6 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   freeTriesLeft,
 }) => {
   const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
-  const [showPolicyDoc, setShowPolicyDoc] = useState<'terms' | 'privacy' | null>(null);
 
   if (!isOpen) return null;
 
@@ -62,7 +61,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         <div className="space-y-2.5 mb-6 bg-white border-2 border-[#0F172A] rounded-2xl p-4 text-xs shadow-[3px_3px_0px_#0F172A]">
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>Unlimited AI generation &amp; follow-up negotiation turns</span>
+            <span>Unlimited custom replies &amp; multi-turn follow-ups</span>
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
@@ -70,7 +69,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>On-device Canvas screenshot compression (100% Ephemeral)</span>
+            <span>Private screenshot analysis (processed locally, never saved)</span>
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
@@ -160,56 +159,33 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               Restore Purchases
             </button>
             <span className="text-[#475569]">•</span>
-            <button onClick={() => setShowPolicyDoc('terms')} className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]">
+            <a
+              href="./terms.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
+            >
               Terms of Use
-            </button>
+            </a>
             <span className="text-[#475569]">•</span>
-            <button onClick={() => setShowPolicyDoc('privacy')} className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]">
+            <a
+              href="./privacy.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
+            >
               Privacy Policy
-            </button>
+            </a>
           </div>
 
           <p className="text-[10px] text-[#475569] leading-relaxed max-w-xs mx-auto">
-            Payment will be charged to iTunes Account at confirmation of purchase. Subscription automatically renews unless auto-renew is turned off at least 24-hours before the end of the current period.
+            Payment will be charged to iTunes Account at confirmation of purchase. Subscription automatically renews unless auto-renew is turned off at least 24 hours before the end of the current period.
           </p>
           <p className="text-[10px] text-[#475569] leading-relaxed">
             For communication reference only. Not legal or financial advice.
           </p>
         </div>
       </div>
-
-      {/* Policy document modal */}
-      {showPolicyDoc && (
-        <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4">
-          <div className="bg-[#FAF6EE] border-2 border-[#0F172A] max-w-md w-full rounded-2xl p-6 text-[#0F172A] max-h-[80vh] overflow-y-auto space-y-4 shadow-[5px_5px_0px_#0F172A]">
-            <div className="flex justify-between items-center border-b-2 border-[#0F172A] pb-3">
-              <h3 className="font-extrabold text-[#0F172A] text-base">
-                {showPolicyDoc === 'terms' ? 'Terms of Use (EULA)' : 'Privacy Policy'}
-              </h3>
-              <button
-                onClick={() => setShowPolicyDoc(null)}
-                className="w-8 h-8 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] hover:bg-[#FACC15] flex items-center justify-center shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-                aria-label="Close policy document"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="text-xs text-[#475569] space-y-2 leading-relaxed">
-              {showPolicyDoc === 'terms' ? (
-                <>
-                  <p>Standard End User License Agreement (EULA) applies. SayItForMe is a communication and negotiation coaching tool that suggests wording for everyday situations.</p>
-                  <p>Replies are wording suggestions only. For communication reference only. Not legal or financial advice. Subscriptions auto-renew via Apple IAP unless canceled at least 24 hours before renewal and can be managed in your App Store settings.</p>
-                </>
-              ) : (
-                <>
-                  <p>Screenshots are compressed on your device (long edge ≤ 1080px) and analyzed in real time only to draft this reply. They are never stored on any server.</p>
-                  <p>We keep zero conversation logs or image files in any cloud database. Saved scripts, tracker totals and preferences stay in this device&apos;s local storage. No account is required and no custom keyboard is installed or granted access.</p>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

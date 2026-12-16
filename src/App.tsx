@@ -16,28 +16,23 @@ import {
   Settings,
   ChevronRight,
   ChevronDown,
-  Sparkles,
   Star,
   AlertTriangle,
-  Lock,
-  EyeOff,
-  FileText,
-  Mail,
-  Clock,
   MessageSquare,
   DollarSign,
   Info,
-  RefreshCw,
-  PlayCircle,
+  Clock,
+  Plus,
 } from 'lucide-react';
 
 import { Onboarding } from './components/Onboarding';
 import { Workbench } from './components/Workbench';
 import { PaywallModal } from './components/PaywallModal';
 import { TrackerModal } from './components/TrackerModal';
+import { SettingsDrawer } from './components/SettingsDrawer';
 import { BotAvatar } from './components/BotAvatar';
 import { compressImage, triggerHaptic } from './utils/imageCompressor';
-import { generateResponse } from './services/api';
+import { generateResponse, ApiError } from './services/api';
 import { generateMockResponse } from './data/mockResponses';
 import type {
   ChatMessage,
@@ -110,9 +105,8 @@ function strategyBadgeClass(strategy: string): string {
   return 'bg-white text-[#0F172A]';
 }
 
-type View = 'onboarding' | 'workbench' | 'results' | 'saved' | 'settings';
+type View = 'onboarding' | 'workbench' | 'results' | 'saved';
 type PaywallMode = 'soft' | 'hard';
-type PolicyDoc = 'terms' | 'privacy';
 type SavedFilter = 'all' | SceneType;
 
 interface UserState {
@@ -278,15 +272,23 @@ function getInitialState(): InitialState {
   }
 }
 
+/**
+ * Live mode: every failure is surfaced to the user (friendly English notice) and
+ * NEVER consumes a free try, because tries are only deducted after a valid reply.
+ * Offline build only (VITE_USE_REAL_API !== 'true'): use the bundled local engine.
+ */
 async function requestStrategies(payload: GenerateRequestBody): Promise<GenerateResponseBody> {
   if (USE_REAL_API) {
-    try {
-      return await generateResponse(payload);
-    } catch (err) {
-      console.warn('[SayItForMe] Live API unavailable, using built-in response data.', err);
-    }
+    return generateResponse(payload);
   }
   return generateMockResponse(payload);
+}
+
+/** Turns any thrown value into a calm, user-facing sentence. */
+function toFriendlyError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) return err.message;
+  const msg = (err as Error)?.message;
+  return msg && msg.trim().length > 0 ? msg : fallback;
 }
 
 function legacyCopy(text: string): boolean {
@@ -434,83 +436,6 @@ const ReportModal: FC<{
   );
 };
 
-const PolicyDocModal: FC<{ doc: PolicyDoc; onClose: () => void }> = ({ doc, onClose }) => (
-  <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-up">
-    <div className="bg-[#FAF6EE] border-2 border-[#0F172A] w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto p-5 text-[#0F172A] space-y-4 shadow-[5px_5px_0px_#0F172A]">
-      <div className="flex justify-between items-center border-b-2 border-[#0F172A] pb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-[#FACC15] border-2 border-[#0F172A] flex items-center justify-center text-[#0F172A] shadow-[2px_2px_0px_#0F172A]">
-            <FileText className="w-4 h-4" />
-          </div>
-          <h3 className="font-extrabold text-[#0F172A] text-base">
-            {doc === 'terms' ? 'Terms of Use (EULA)' : 'Privacy Policy'}
-          </h3>
-        </div>
-        <button
-          onClick={onClose}
-          className="w-9 h-9 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] hover:bg-[#FACC15] flex items-center justify-center shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-          aria-label="Close policy document"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {doc === 'terms' ? (
-        <div className="text-xs text-[#475569] space-y-3 leading-relaxed">
-          <p>
-            SayItForMe is a communication and negotiation coaching tool that suggests wording for
-            everyday situations. Replies are generated suggestions only.
-          </p>
-          <p className="font-extrabold text-[#0F172A]">
-            For communication reference only. Not legal or financial advice.
-          </p>
-          <p>
-            Subscriptions are offered at US$7.99 per month or US$39.99 per year (with a 3-day free
-            trial on the annual plan where available). Payment is charged to your Apple ID at
-            confirmation of purchase. Subscriptions renew automatically unless auto-renew is turned
-            off at least 24 hours before the end of the current period. Manage or cancel anytime in
-            your App Store settings.
-          </p>
-          <p>
-            Restore Purchases is available on the paywall and in Settings. You are responsible for
-            how you use the suggested wording and for following any rules or agreements that apply
-            to your situation.
-          </p>
-        </div>
-      ) : (
-        <div className="text-xs text-[#475569] space-y-3 leading-relaxed">
-          <div className="flex items-start gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-xl p-3 text-[#065F46] shadow-[2px_2px_0px_#0F172A]">
-            <Lock className="w-4 h-4 shrink-0 mt-0.5" />
-            <span className="font-bold">Zero cloud storage. No account. No keyboard access.</span>
-          </div>
-          <p>
-            <span className="font-extrabold text-[#0F172A]">Screenshots:</span> images you attach are
-            compressed on your device via Canvas (long edge ≤ 1080px, JPEG quality 0.7) and used for
-            real-time analysis only. They are never stored on a server.
-          </p>
-          <p>
-            <span className="font-extrabold text-[#0F172A]">Local-only data:</span> saved scripts, your Saved
-            $ Tracker totals, report choices and preferences are stored only in this device&apos;s local
-            storage (or Capacitor Preferences on iOS). No conversation logs or image files are kept
-            in any cloud database.
-          </p>
-          <p>
-            <span className="font-extrabold text-[#0F172A]">Zero friction:</span> no phone number, email, or
-            sign-in is required, and no custom keyboard is installed or granted full access.
-          </p>
-          <p>
-            <span className="font-extrabold text-[#0F172A]">Your controls:</span> delete any saved script,
-            hide any reply with Report, or clear all local data from Settings at any time.
-          </p>
-          <p className="font-semibold text-[#0F172A]">
-            Questions? Contact support@sayitforme.app
-          </p>
-        </div>
-      )}
-    </div>
-  </div>
-);
-
 /* ------------------------------------------------------------------ */
 /*  App                                                                */
 /* ------------------------------------------------------------------ */
@@ -547,8 +472,8 @@ export default function App() {
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallMode, setPaywallMode] = useState<PaywallMode>('soft');
   const [trackerOpen, setTrackerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
-  const [policyDoc, setPolicyDoc] = useState<PolicyDoc | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   /* ---- workbench inputs ---- */
@@ -557,6 +482,7 @@ export default function App() {
   const [userInputText, setUserInputText] = useState('');
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
+  const [generateNotice, setGenerateNotice] = useState<string | null>(null);
 
   /* ---- results / follow-up ---- */
   const [rounds, setRounds] = useState<ResultRound[]>([]);
@@ -607,9 +533,8 @@ export default function App() {
   const handleOnboardingComplete = () => {
     setUser((prev) => ({ ...prev, hasCompletedOnboarding: true }));
     setView('workbench');
-    // Soft paywall right after onboarding; the modal has a clear × to skip.
-    setPaywallMode('soft');
-    setPaywallOpen(true);
+    // Go straight to the workbench after onboarding. The paywall only appears
+    // when free tries run out or when the user taps Upgrade / a gated action.
   };
 
   const handleOpenPaywallSoft = () => {
@@ -631,10 +556,16 @@ export default function App() {
     showToast('Pro unlocked — unlimited tactics and follow-ups.', 'success');
   };
 
-  const handleRestorePurchases = () => {
-    setUser((prev) => ({ ...prev, isSubscribed: true }));
-    triggerHaptic();
-    showToast('Purchases restored — Pro unlocked.', 'success');
+  const handleRestorePurchases = async (): Promise<'restored' | 'none'> => {
+    // Simulates the StoreKit restore round-trip; Pro only unlocks when a purchase is found.
+    await new Promise((resolve) => window.setTimeout(resolve, 900));
+    if (user.isSubscribed) {
+      triggerHaptic();
+      showToast('Purchases restored — Pro is unlocked.', 'success');
+      return 'restored';
+    }
+    showToast('No previous Pro purchase was found for this Apple ID.', 'info');
+    return 'none';
   };
 
   /* ---- handlers: scene ---- */
@@ -647,19 +578,23 @@ export default function App() {
   /* ---- handlers: generation ---- */
 
   const handleGenerate = async () => {
-    const trimmed = userInputText.trim();
-
-    if (!trimmed && !imageBase64) {
-      showToast('Please paste the message or add a screenshot first.', 'warn');
-      return;
-    }
-
+    // Hard paywall gate: 0 free tries and not Pro never reaches the API.
     if (!user.isSubscribed && user.freeTriesLeft <= 0) {
       setPaywallMode('hard');
       setPaywallOpen(true);
       return;
     }
 
+    const trimmed = userInputText.trim();
+
+    // Case 1: nothing typed and no screenshot. Friendly inline notice; zero quota impact.
+    if (!trimmed && !imageBase64) {
+      setGenerateNotice('Please paste the message or attach a screenshot first, then tap Craft My Response.');
+      showToast('Please paste the message or attach a screenshot first.', 'warn');
+      return;
+    }
+
+    setGenerateNotice(null);
     setIsLoading(true);
     try {
       const payload: GenerateRequestBody = {
@@ -683,6 +618,7 @@ export default function App() {
       };
 
       setRounds([round]);
+      // Quota is only ever deducted here, after a valid reply has been received.
       if (!user.isSubscribed) {
         setUser((prev) =>
           prev.isSubscribed
@@ -701,7 +637,11 @@ export default function App() {
       setView('results');
       window.scrollTo({ top: 0 });
     } catch (err) {
-      showToast((err as Error).message || 'Could not craft replies. Please try again.', 'warn');
+      // Cases 2-4 (network / timeout, blurry image or parse failure, safety block):
+      // show a friendly English notice and DO NOT deduct a free try.
+      setGenerateNotice(
+        toFriendlyError(err, 'Could not craft replies right now. Please try again in a moment.')
+      );
     } finally {
       setIsLoading(false);
     }
@@ -709,19 +649,22 @@ export default function App() {
 
   const handleFollowUp = async () => {
     if (!currentRound) return;
-    const trimmed = followUpText.trim();
 
-    if (!trimmed && !followUpImage) {
-      showToast('Paste their new reply or add a screenshot first.', 'warn');
-      return;
-    }
-
+    // Hard paywall gate: 0 free tries and not Pro never reaches the API.
     if (!user.isSubscribed && user.freeTriesLeft <= 0) {
       setPaywallMode('hard');
       setPaywallOpen(true);
       return;
     }
 
+    const trimmed = followUpText.trim();
+
+    if (!trimmed && !followUpImage) {
+      setFollowUpError('Please paste their new reply or attach a screenshot first.');
+      return;
+    }
+
+    setFollowUpError(null);
     setFollowUpLoading(true);
     try {
       const history: ChatMessage[] = rounds.flatMap((r) => [
@@ -755,6 +698,7 @@ export default function App() {
       };
 
       setRounds((prev) => [...prev, nextRound]);
+      // Quota is only deducted after a valid follow-up reply is received.
       if (!user.isSubscribed) {
         setUser((prev) =>
           prev.isSubscribed
@@ -772,7 +716,8 @@ export default function App() {
       showToast(`Round ${nextRound.roundNumber} tactics ready.`, 'success');
       resultsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      showToast((err as Error).message || 'Could not counter their reply. Please try again.', 'warn');
+      // Same protection as the first round: friendly notice, free try untouched.
+      setFollowUpError(toFriendlyError(err, 'Could not counter their reply right now. Please try again.'));
     } finally {
       setFollowUpLoading(false);
     }
@@ -796,7 +741,7 @@ export default function App() {
 
   /* ---- handlers: copy / save / tracker / report ---- */
 
-  const handleCopy = async (text: string, key: string) => {
+  const handleCopy = async (text: string, key: string): Promise<boolean> => {
     let ok = false;
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -811,7 +756,7 @@ export default function App() {
 
     if (!ok) {
       showToast('Copy was blocked by the browser. Long-press the text to copy manually.', 'warn');
-      return;
+      return false;
     }
 
     triggerHaptic();
@@ -819,6 +764,7 @@ export default function App() {
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
     copyTimer.current = window.setTimeout(() => setCopiedKey(null), 1800);
     showToast('Copied to clipboard.', 'success');
+    return true;
   };
 
   const isReported = (roundId: string, optionId: StrategyId) =>
@@ -908,22 +854,27 @@ export default function App() {
     showToast('Script removed from your library.', 'info');
   };
 
-  /* ---- handlers: settings ---- */
+  /* ---- handlers: settings drawer ---- */
 
-  const handleClearLocalData = () => {
-    const confirmed = window.confirm(
-      'Clear all saved scripts, report choices and reset your Saved $ Tracker on this device?'
-    );
-    if (!confirmed) return;
+  /**
+   * Confirmed from the in-drawer second-step prompt.
+   * Clears saved scripts, Saved $ Tracker totals, and hidden reports only.
+   * Free-try usage and Pro status are intentionally preserved so resetting local
+   * data can never be used to regain free generations.
+   */
+  const handleResetLocalData = () => {
     setSavedScripts([]);
     setTracker({ totalSaved: 0, negotiations: 0 });
     setReportedKeys([]);
     setActiveReceiptKey(null);
-    showToast('Local saved data cleared.', 'info');
+    setGenerateNotice(null);
+    triggerHaptic();
+    showToast('Local data cleared — saved scripts, tracker, and hidden reports removed.', 'success');
   };
 
   const handleReplayOnboarding = () => {
     setPaywallOpen(false);
+    setSettingsOpen(false);
     setView('onboarding');
   };
 
@@ -957,31 +908,38 @@ export default function App() {
         onOpenTracker={() => setTrackerOpen(true)}
         onOpenPaywall={handleOpenPaywallSoft}
         onOpenSaved={() => setView('saved')}
+        onOpenSettings={() => setSettingsOpen(true)}
+        notice={generateNotice}
+        onDismissNotice={() => setGenerateNotice(null)}
       />
 
       <div className="mt-auto pt-4 space-y-3">
         <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-[#475569]">
           <button
-            onClick={() => setView('settings')}
+            onClick={() => setSettingsOpen(true)}
             className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg hover:bg-white hover:text-[#0F172A] transition-colors"
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Settings</span>
           </button>
           <span className="text-[#0F172A]/20">·</span>
-          <button
-            onClick={() => setPolicyDoc('privacy')}
+          <a
+            href="./privacy.html"
+            target="_blank"
+            rel="noopener noreferrer"
             className="px-2.5 py-2 rounded-lg hover:bg-white hover:text-[#0F172A] transition-colors"
           >
             Privacy
-          </button>
+          </a>
           <span className="text-[#0F172A]/20">·</span>
-          <button
-            onClick={() => setPolicyDoc('terms')}
+          <a
+            href="./terms.html"
+            target="_blank"
+            rel="noopener noreferrer"
             className="px-2.5 py-2 rounded-lg hover:bg-white hover:text-[#0F172A] transition-colors"
           >
             Terms
-          </button>
+          </a>
         </div>
         <Disclaimer />
       </div>
@@ -1043,10 +1001,10 @@ export default function App() {
           </button>
         </div>
 
-        {/* Privacy strip */}
-        <div className="flex items-center justify-center gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-full py-2 px-3 text-[11px] font-semibold text-[#065F46] shadow-[2px_2px_0px_#0F172A]">
+        {/* Privacy strip: wraps cleanly on narrow phones, never truncates */}
+        <div className="flex items-center justify-center gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-2xl py-2 px-3 text-[11px] font-semibold text-[#065F46] text-center shadow-[2px_2px_0px_#0F172A]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#065F46] shrink-0" />
-          <span className="truncate">Screenshots processed on-device • Never stored in the cloud</span>
+          <span className="leading-snug">Processed on-device • Never stored in the cloud</span>
         </div>
 
         {/* Coach summary */}
@@ -1305,9 +1263,10 @@ export default function App() {
                 setView('workbench');
                 window.scrollTo({ top: 0 });
               }}
-              className="w-full min-h-[44px] py-2 rounded-xl text-xs font-bold text-[#475569] underline underline-offset-2 hover:text-[#0F172A] transition-colors"
+              className={`w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-white border-2 border-[#0F172A] text-[#0F172A] font-extrabold text-sm flex items-center justify-center gap-2 shadow-[3px_3px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all`}
             >
-              Start a new negotiation
+              <Plus className="w-4 h-4 text-[#EA580C]" />
+              <span>Start a new negotiation</span>
             </button>
           </div>
         ) : (
@@ -1381,19 +1340,33 @@ export default function App() {
               </span>
             </div>
 
-            {followUpError && <p className="text-xs font-semibold text-[#9A3412]">{followUpError}</p>}
+            {followUpError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 bg-[#FFEDD5] border-2 border-[#0F172A] rounded-xl p-3 shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+              >
+                <AlertTriangle className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-[#9A3412]">Let&apos;s try that again</p>
+                  <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed mt-0.5">
+                    {followUpError}
+                  </p>
+                  <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
+                    ✓ No free try was used.
+                  </p>
+                </div>
+              </div>
+            )}
 
             <button
               onClick={handleFollowUp}
-              disabled={
-                followUpLoading ||
-                followUpCompressing ||
-                (!followUpText.trim() && !followUpImage)
-              }
+              disabled={followUpLoading || followUpCompressing}
               className={`w-full min-h-[48px] py-3.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all duration-150 ${
-                followUpLoading || followUpCompressing || (!followUpText.trim() && !followUpImage)
-                  ? 'bg-[#E5E0D5] text-[#64748B] border-2 border-[#0F172A]/30 cursor-not-allowed'
-                  : CTA
+                followUpLoading || followUpCompressing
+                  ? 'bg-[#EA580C] text-white border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] cursor-wait'
+                  : !followUpText.trim() && !followUpImage
+                    ? 'bg-[#E5E0D5] text-[#64748B] border-2 border-[#0F172A]/30 shadow-none'
+                    : CTA
               }`}
             >
               {followUpLoading ? (
@@ -1470,8 +1443,8 @@ export default function App() {
         </button>
       </div>
 
-      {/* Scene filter chips */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      {/* Scene filter chips: horizontal scroll with right breathing room */}
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 pl-1 pr-4 no-scrollbar">
         {([
           { key: 'all' as SavedFilter, label: 'All', emoji: '✨' },
           ...SCENE_ORDER.map((s) => ({
@@ -1496,6 +1469,8 @@ export default function App() {
             </button>
           );
         })}
+        {/* Trailing spacer: Safari ignores padding-right inside horizontal scrollers */}
+        <span aria-hidden="true" className="shrink-0 w-1" />
       </div>
 
       {/* Script list */}
@@ -1598,168 +1573,6 @@ export default function App() {
     </div>
   );
 
-  const renderSettings = () => (
-    <div className="flex-1 flex flex-col gap-4 pb-4">
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <button onClick={() => setView('workbench')} className={HOME_BTN}>
-          <ArrowLeft className="w-4 h-4" />
-          <span>Home</span>
-        </button>
-        <div className="text-sm font-extrabold text-[#0F172A]">Settings</div>
-        <span className="w-[76px]" aria-hidden="true" />
-      </div>
-
-      {/* Subscription */}
-      <div className={`${CARD} p-4 space-y-3`}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#EA580C]" />
-            <span className="text-sm font-extrabold text-[#0F172A]">Subscription</span>
-          </div>
-          {user.isSubscribed ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[#0F172A] text-[11px] font-extrabold">
-              <Sparkles className="w-3 h-3" /> PRO Unlimited
-            </span>
-          ) : (
-            <span className="px-2.5 py-1 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] text-[11px] font-extrabold">
-              {user.freeTriesLeft} free {user.freeTriesLeft === 1 ? 'try' : 'tries'} left
-            </span>
-          )}
-        </div>
-        <p className="text-xs font-medium text-[#475569] leading-relaxed">
-          {user.isSubscribed
-            ? 'Unlimited replies, follow-up rounds, all 4 scenes and all 3 tone levels are unlocked on this device.'
-            : 'Free plan includes 2 tries. Pro adds unlimited replies, multi-turn follow-ups and every scene & tone.'}
-        </p>
-        <div className="grid grid-cols-2 gap-2">
-          {!user.isSubscribed && (
-            <button
-              onClick={handleOpenPaywallSoft}
-              className="min-h-[44px] rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-xs border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>See Pro Plans</span>
-            </button>
-          )}
-          <button
-            onClick={handleRestorePurchases}
-            className={`min-h-[44px] rounded-xl bg-white border-2 border-[#0F172A] text-xs font-extrabold text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all flex items-center justify-center gap-1.5 ${
-              user.isSubscribed ? 'col-span-2' : ''
-            }`}
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Restore Purchases</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Privacy & Data */}
-      <div className={`${CARD} p-4 space-y-3`}>
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[#065F46]" />
-          <span className="text-sm font-extrabold text-[#0F172A]">Privacy &amp; Data</span>
-        </div>
-        <div className="space-y-2.5 text-xs font-medium text-[#475569] leading-relaxed">
-          <div className="flex items-start gap-2">
-            <ImageIcon className="w-3.5 h-3.5 text-[#065F46] shrink-0 mt-0.5" />
-            <span>
-              Screenshots are compressed on your device (long edge ≤ 1080px, JPEG 0.7) and used for
-              real-time analysis only — never stored on a server.
-            </span>
-          </div>
-          <div className="flex items-start gap-2">
-            <Lock className="w-3.5 h-3.5 text-[#065F46] shrink-0 mt-0.5" />
-            <span>
-              Zero cloud database. Saved scripts, tracker totals and preferences stay in this
-              device&apos;s local storage.
-            </span>
-          </div>
-          <div className="flex items-start gap-2">
-            <EyeOff className="w-3.5 h-3.5 text-[#065F46] shrink-0 mt-0.5" />
-            <span>
-              No keyboard permissions, no custom keyboard, and no account or sign-in required.
-            </span>
-          </div>
-          <div className="flex items-start gap-2">
-            <Flag className="w-3.5 h-3.5 text-[#9A3412] shrink-0 mt-0.5" />
-            <span>
-              Every reply card has a Report button — flagged replies are hidden locally right away.
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Policies & Support */}
-      <div className={`${CARD} overflow-hidden`}>
-        <div className="px-4 py-3 text-[11px] font-extrabold uppercase tracking-wider text-[#475569] bg-[#FAF6EE] border-b-2 border-[#0F172A]">
-          Policies &amp; Support
-        </div>
-        <button
-          onClick={() => setPolicyDoc('terms')}
-          className="w-full min-h-[52px] px-4 flex items-center justify-between text-sm font-bold text-[#0F172A] hover:bg-[#FEF9C3] transition-colors"
-        >
-          <span className="flex items-center gap-2.5">
-            <FileText className="w-4 h-4 text-[#EA580C]" />
-            Terms of Use (EULA)
-          </span>
-          <ChevronRight className="w-4 h-4 text-[#475569]" />
-        </button>
-        <button
-          onClick={() => setPolicyDoc('privacy')}
-          className="w-full min-h-[52px] px-4 flex items-center justify-between text-sm font-bold text-[#0F172A] hover:bg-[#FEF9C3] transition-colors border-t-2 border-[#0F172A]/10"
-        >
-          <span className="flex items-center gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-[#065F46]" />
-            Privacy Policy
-          </span>
-          <ChevronRight className="w-4 h-4 text-[#475569]" />
-        </button>
-        <a
-          href="mailto:support@sayitforme.app?subject=SayItForMe%20Support"
-          className="w-full min-h-[52px] px-4 flex items-center justify-between text-sm font-bold text-[#0F172A] hover:bg-[#FEF9C3] transition-colors border-t-2 border-[#0F172A]/10"
-        >
-          <span className="flex items-center gap-2.5">
-            <Mail className="w-4 h-4 text-[#475569]" />
-            Contact Support
-          </span>
-          <span className="text-[11px] font-semibold text-[#475569]">support@sayitforme.app</span>
-        </a>
-      </div>
-
-      {/* Local Data */}
-      <div className={`${CARD} overflow-hidden`}>
-        <div className="px-4 py-3 text-[11px] font-extrabold uppercase tracking-wider text-[#475569] bg-[#FAF6EE] border-b-2 border-[#0F172A]">
-          Local Data
-        </div>
-        <button
-          onClick={handleReplayOnboarding}
-          className="w-full min-h-[52px] px-4 flex items-center justify-between text-sm font-bold text-[#0F172A] hover:bg-[#FEF9C3] transition-colors"
-        >
-          <span className="flex items-center gap-2.5">
-            <PlayCircle className="w-4 h-4 text-[#475569]" />
-            Replay Onboarding
-          </span>
-          <ChevronRight className="w-4 h-4 text-[#475569]" />
-        </button>
-        <button
-          onClick={handleClearLocalData}
-          className="w-full min-h-[52px] px-4 flex items-center justify-between text-sm font-bold text-[#9A3412] hover:bg-[#FFEDD5] transition-colors border-t-2 border-[#0F172A]/10"
-        >
-          <span className="flex items-center gap-2.5">
-            <Trash2 className="w-4 h-4 text-[#9A3412]" />
-            Clear Saved Scripts &amp; Tracker
-          </span>
-          <ChevronRight className="w-4 h-4 text-[#9A3412]/70" />
-        </button>
-      </div>
-
-      <p className="text-center text-[10px] font-semibold text-[#475569]">
-        SayItForMe v0.1.0 · Local-only storage
-      </p>
-      <Disclaimer className="pt-1" />
-    </div>
-  );
-
   /* ------------------------------------------------------------------ */
   /*  Root render                                                        */
   /* ------------------------------------------------------------------ */
@@ -1777,7 +1590,6 @@ export default function App() {
           {view === 'workbench' && renderWorkbench()}
           {view === 'results' && renderResults()}
           {view === 'saved' && renderSaved()}
-          {view === 'settings' && renderSettings()}
         </div>
       </div>
 
@@ -1807,8 +1619,24 @@ export default function App() {
         />
       )}
 
-      {/* Terms / Privacy documents */}
-      {policyDoc && <PolicyDocModal doc={policyDoc} onClose={() => setPolicyDoc(null)} />}
+      {/* Settings drawer: subscription, saved scripts, policies, reset */}
+      <SettingsDrawer
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        isSubscribed={user.isSubscribed}
+        freeTriesLeft={user.freeTriesLeft}
+        savedScripts={savedScripts}
+        copiedKey={copiedKey}
+        onCopy={handleCopy}
+        onDeleteSaved={handleDeleteSaved}
+        onOpenPaywall={() => {
+          setSettingsOpen(false);
+          handleOpenPaywallSoft();
+        }}
+        onRestorePurchases={handleRestorePurchases}
+        onResetLocalData={handleResetLocalData}
+        onReplayOnboarding={handleReplayOnboarding}
+      />
 
       {/* Toast */}
       {toast && (

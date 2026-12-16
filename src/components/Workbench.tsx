@@ -1,8 +1,20 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { SceneType, ToneType } from '../types';
 import { BotAvatar } from './BotAvatar';
 import { compressImage } from '../utils/imageCompressor';
-import { ShieldCheck, Image, Trash2, Send, DollarSign, Bookmark, Sparkles } from 'lucide-react';
+import {
+  ShieldCheck,
+  Image,
+  Trash2,
+  Send,
+  DollarSign,
+  Bookmark,
+  Sparkles,
+  Settings,
+  AlertTriangle,
+  X,
+  Loader2,
+} from 'lucide-react';
 
 interface WorkbenchProps {
   scene: SceneType;
@@ -22,7 +34,18 @@ interface WorkbenchProps {
   onOpenTracker: () => void;
   onOpenPaywall: () => void;
   onOpenSaved: () => void;
+  onOpenSettings: () => void;
+  /** Friendly inline notice for validation / network / safety / parse errors. */
+  notice: string | null;
+  onDismissNotice: () => void;
 }
+
+const LOADING_MESSAGES = [
+  'Analyzing tone & leverage...',
+  'Weighing three strategies...',
+  'Sharpening your wording...',
+  'Adding the finishing touches...',
+];
 
 export const Workbench: React.FC<WorkbenchProps> = ({
   scene,
@@ -42,14 +65,30 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   onOpenTracker,
   onOpenPaywall,
   onOpenSaved,
+  onOpenSettings,
+  notice,
+  onDismissNotice,
 }) => {
   const [compressing, setCompressing] = useState(false);
   const [compressError, setCompressError] = useState<string | null>(null);
+  const [loadingStep, setLoadingStep] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Rotate the loading copy while a real request is in flight.
+  useEffect(() => {
+    if (!isLoading) {
+      setLoadingStep(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setLoadingStep((step) => (step + 1) % LOADING_MESSAGES.length);
+    }, 1600);
+    return () => window.clearInterval(timer);
+  }, [isLoading]);
 
   const sceneConfig: Record<SceneType, { title: string; emoji: string; desc: string }> = {
     rent: { title: 'Rent', emoji: '🏠', desc: 'Rent hikes & deposits' },
-    refund: { title: 'Refund', emoji: '💳', desc: 'Gyms, SaaS & flight disputes' },
+    refund: { title: 'Refund', emoji: '💳', desc: 'Gyms, SaaS & flight fees' },
     marketplace: { title: 'Marketplace', emoji: '🛍️', desc: 'Lowballers & price cuts' },
     work: { title: 'Work', emoji: '💼', desc: 'Overtime & boundaries' },
   };
@@ -70,8 +109,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({
     try {
       const compressedData = await compressImage(file);
       setImageBase64(compressedData);
+      onDismissNotice();
     } catch (err) {
-      setCompressError((err as Error).message || 'Image compression failed.');
+      setCompressError(
+        (err as Error).message ||
+          'We could not read that image. Please choose a JPG or PNG screenshot and try again.'
+      );
     } finally {
       setCompressing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -79,21 +122,25 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   };
 
   const isInputValid = userInputText.trim().length > 0 || !!imageBase64;
+  const isBusy = isLoading || compressing;
 
   return (
     <div className="space-y-5 pb-6">
       {/* Top Navbar */}
-      <div className="flex items-center justify-between pt-1">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-2 min-w-0">
           <BotAvatar size="sm" isThinking={isLoading} />
-          <span className="font-extrabold text-base tracking-tight text-[#0F172A]">SayItForMe</span>
+          <span className="font-extrabold text-base tracking-tight text-[#0F172A] max-[379px]:hidden">
+            SayItForMe
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 shrink-0">
           {/* Saved $ Tracker Pill */}
           <button
             onClick={onOpenTracker}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            className="flex items-center gap-0.5 px-2 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            title="Saved $ Tracker"
           >
             <DollarSign className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>{savedTotal}</span>
@@ -104,6 +151,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
             onClick={onOpenSaved}
             className="relative p-2 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
             title="Saved Scripts"
+            aria-label="Saved Scripts"
           >
             <Bookmark className="w-4 h-4" />
             {savedCount > 0 && (
@@ -117,7 +165,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           {isSubscribed ? (
             <button
               onClick={onOpenPaywall}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[#0F172A] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              className="flex items-center gap-1 px-2 py-1.5 rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[#0F172A] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>PRO</span>
@@ -125,7 +173,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           ) : (
             <button
               onClick={onOpenPaywall}
-              className={`flex items-center gap-1 px-2 py-1.5 rounded-full text-xs font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap ${
+              className={`flex items-center gap-1 px-1.5 py-1.5 rounded-full text-[11px] font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap ${
                 freeTriesLeft > 0 ? 'bg-white text-[#0F172A]' : 'bg-[#FFEDD5] text-[#9A3412] animate-pulse'
               }`}
             >
@@ -133,6 +181,16 @@ export const Workbench: React.FC<WorkbenchProps> = ({
               <span className="text-[#EA580C] font-extrabold">· Upgrade</span>
             </button>
           )}
+
+          {/* Settings Gear */}
+          <button
+            onClick={onOpenSettings}
+            aria-label="Open Settings"
+            title="Settings"
+            className="p-2 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
@@ -164,7 +222,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
               >
                 <div className="text-xl mb-1">{sc.emoji}</div>
                 <div className="font-extrabold text-sm text-[#0F172A]">{sc.title}</div>
-                <div className={`text-[11px] truncate mt-0.5 ${isSelected ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
+                <div className={`text-[11px] leading-snug mt-0.5 ${isSelected ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
                   {sc.desc}
                 </div>
               </button>
@@ -221,7 +279,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         <textarea
           rows={4}
           value={userInputText}
-          onChange={(e) => setUserInputText(e.target.value)}
+          onChange={(e) => {
+            setUserInputText(e.target.value);
+            if (notice) onDismissNotice();
+          }}
           placeholder="e.g. My landlord said they are taking $800 from my deposit for cleaning fees..."
           className="w-full bg-white border-2 border-[#0F172A] rounded-xl p-3 text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#EA580C] transition-colors resize-none"
         />
@@ -271,32 +332,70 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         </div>
 
         {compressError && (
-          <p className="text-xs font-semibold text-[#9A3412] mt-1">{compressError}</p>
+          <p className="text-xs font-semibold text-[#9A3412] mt-1" role="alert">
+            {compressError}
+          </p>
         )}
       </div>
 
-      {/* Primary Caramel CTA Button */}
-      <button
-        onClick={onGenerate}
-        disabled={!isInputValid || isLoading || compressing}
-        className={`w-full py-4 rounded-xl font-extrabold text-base flex items-center justify-center gap-2 border-2 border-[#0F172A] transition-all duration-150 ${
-          isInputValid && !isLoading && !compressing
-            ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none'
-            : 'bg-[#E5E0D5] text-[#64748B] border-[#0F172A]/30 shadow-none cursor-not-allowed'
-        }`}
-      >
-        {isLoading ? (
-          <>
-            <BotAvatar size="sm" isThinking={true} />
-            <span>Analyzing Tactics...</span>
-          </>
-        ) : (
-          <>
-            <Send className="w-5 h-5" />
-            <span>Craft My Response</span>
-          </>
+      {/* Friendly error notice: never consumes a free try */}
+      {notice && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 bg-[#FFEDD5] border-2 border-[#0F172A] rounded-xl p-3 shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+        >
+          <AlertTriangle className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-extrabold text-[#9A3412]">Let&apos;s try that again</p>
+            <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed mt-0.5">{notice}</p>
+            <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
+              ✓ No free try was used.
+            </p>
+          </div>
+          <button
+            onClick={onDismissNotice}
+            aria-label="Dismiss notice"
+            className="w-7 h-7 rounded-full bg-white border-2 border-[#0F172A] text-[#9A3412] flex items-center justify-center shrink-0 active:translate-x-[1px] active:translate-y-[1px] transition-all"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Primary Caramel CTA Button — stays clickable so empty input gets a friendly notice */}
+      <div className="space-y-2">
+        <button
+          onClick={onGenerate}
+          disabled={isBusy}
+          aria-busy={isLoading}
+          className={`w-full py-4 rounded-xl font-extrabold text-base flex items-center justify-center gap-2 border-2 transition-all duration-150 ${
+            isBusy
+              ? 'bg-[#EA580C] text-white border-[#0F172A] shadow-[3px_3px_0px_#0F172A] cursor-wait'
+              : isInputValid
+                ? 'bg-[#EA580C] hover:bg-[#C2410C] text-white border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none'
+                : 'bg-[#E5E0D5] text-[#64748B] border-[#0F172A]/30 shadow-none'
+          }`}
+        >
+          {isLoading ? (
+            <>
+              <BotAvatar size="sm" isThinking={true} />
+              <span>{LOADING_MESSAGES[loadingStep]}</span>
+            </>
+          ) : (
+            <>
+              <Send className="w-5 h-5" />
+              <span>Craft My Response</span>
+            </>
+          )}
+        </button>
+
+        {isLoading && (
+          <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#475569] animate-fade-up">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
+            <span>Usually takes 5–10 sec · Screenshots stay local until you hit send</span>
+          </div>
         )}
-      </button>
+      </div>
     </div>
   );
 };
