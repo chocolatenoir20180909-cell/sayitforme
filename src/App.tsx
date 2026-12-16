@@ -1244,9 +1244,9 @@ export default function App() {
           <div className="space-y-2 pt-1">
             <button
               onClick={() => setFollowUpOpen(true)}
-              className={`w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-white border-2 border-[#0F172A] text-[#0F172A] font-extrabold text-sm flex items-center justify-center gap-2 shadow-[3px_3px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all`}
+              className="w-full py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base flex items-center justify-center gap-2 border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150"
             >
-              <MessageSquare className="w-4 h-4 text-[#EA580C]" />
+              <MessageSquare className="w-5 h-5 text-white" />
               <span>They replied? Follow up →</span>
             </button>
             <p className="text-center text-[11px] font-semibold text-[#475569]">
@@ -1263,9 +1263,9 @@ export default function App() {
                 setView('workbench');
                 window.scrollTo({ top: 0 });
               }}
-              className={`w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-white border-2 border-[#0F172A] text-[#0F172A] font-extrabold text-sm flex items-center justify-center gap-2 shadow-[3px_3px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all`}
+              className="w-full py-4 rounded-xl bg-[#FCD34D] hover:bg-[#FACC15] text-[#111827] font-extrabold text-base flex items-center justify-center gap-2 border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150"
             >
-              <Plus className="w-4 h-4 text-[#EA580C]" />
+              <Plus className="w-5 h-5 text-[#111827]" />
               <span>Start a new negotiation</span>
             </button>
           </div>
@@ -1443,8 +1443,8 @@ export default function App() {
         </button>
       </div>
 
-      {/* Scene filter chips: horizontal scroll with right breathing room */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 pl-1 pr-4 no-scrollbar">
+      {/* Scene filter chips: full-bleed horizontal scroll, content-aligned at rest */}
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 sm:-mx-5 px-4 sm:px-5 no-scrollbar">
         {([
           { key: 'all' as SavedFilter, label: 'All', emoji: '✨' },
           ...SCENE_ORDER.map((s) => ({
@@ -1470,7 +1470,7 @@ export default function App() {
           );
         })}
         {/* Trailing spacer: Safari ignores padding-right inside horizontal scrollers */}
-        <span aria-hidden="true" className="shrink-0 w-1" />
+        <span aria-hidden="true" className="shrink-0 w-4 sm:w-5" />
       </div>
 
       {/* Script list */}

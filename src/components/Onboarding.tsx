@@ -6,32 +6,27 @@ interface OnboardingProps {
   onComplete: () => void;
 }
 
+const TOTAL_PAGES = 3;
+
 export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [step, setStep] = useState<number>(1);
   const [typedText, setTypedText] = useState<string>('');
   const fullText = "My landlord is keeping my deposit...";
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
-  // Touch swipe: left -> next step, right -> previous step
-  const SWIPE_MIN_X = 56;
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  // Sync the active page (dots + button label) with the native horizontal scroll.
+  const handleScroll = () => {
+    const el = scrollerRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const page = Math.round(el.scrollLeft / el.clientWidth) + 1;
+    const clamped = Math.min(TOTAL_PAGES, Math.max(1, page));
+    if (clamped !== step) setStep(clamped);
   };
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (!start) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - start.x;
-    const dy = t.clientY - start.y;
-    // Ignore mostly-vertical gestures so normal scrolling never flips pages
-    if (Math.abs(dx) < SWIPE_MIN_X || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-    if (dx < 0 && step < 3) {
-      setStep(step + 1);
-    } else if (dx > 0 && step > 1) {
-      setStep(step - 1);
-    }
+
+  const goToPage = (pageIndex: number) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.scrollTo({ left: el.clientWidth * pageIndex, behavior: 'smooth' });
   };
 
   // Typewriter effect for step 1
@@ -52,23 +47,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   }, [step]);
 
   const handleNext = () => {
-    if (step < 3) {
-      setStep(step + 1);
+    if (step < TOTAL_PAGES) {
+      goToPage(step); // step is 1-based; next page index equals current step
     } else {
       onComplete();
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[#FAF6EE] text-[#0F172A] flex flex-col justify-between p-6 max-w-md mx-auto overflow-y-auto"
-      style={{ touchAction: 'pan-y' }}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={() => { touchStartRef.current = null; }}
-    >
+    <div className="fixed inset-0 z-50 bg-[#FAF6EE] text-[#0F172A] max-w-md mx-auto flex flex-col p-6 overflow-hidden">
       {/* Top Header with Skip Button */}
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex items-center justify-between pt-2 shrink-0">
         <div className="flex items-center gap-2">
           <BotAvatar size="sm" />
           <span className="font-extrabold text-sm tracking-wide text-[#0F172A]">SayItForMe</span>
@@ -81,10 +70,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
         </button>
       </div>
 
-      {/* Main Content Carousel */}
-      <div className="my-auto py-6">
-        {step === 1 && (
-          <div className="space-y-6 animate-fade-up">
+      {/* Horizontal snap carousel: finger-following scroll, silky snap on release */}
+      <div
+        ref={scrollerRef}
+        onScroll={handleScroll}
+        className="flex-1 min-h-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar"
+        style={{ scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch' }}
+      >
+        {/* Page 1 */}
+        <section className="min-w-full w-full shrink-0 snap-start snap-always flex flex-col overflow-y-auto no-scrollbar py-6">
+          <div className="my-auto space-y-6">
             {/* Simulated chat typing */}
             <div className="paper-card p-4">
               <div className="text-xs font-bold text-[#475569] mb-1.5 flex items-center gap-1.5">
@@ -119,10 +114,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               </div>
             </div>
           </div>
-        )}
+        </section>
 
-        {step === 2 && (
-          <div className="space-y-6 animate-fade-up">
+        {/* Page 2 */}
+        <section className="min-w-full w-full shrink-0 snap-start snap-always flex flex-col overflow-y-auto no-scrollbar py-6">
+          <div className="my-auto space-y-6">
             {/* Authority Numbers Header */}
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="paper-card p-4">
@@ -163,10 +159,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               </div>
             </div>
           </div>
-        )}
+        </section>
 
-        {step === 3 && (
-          <div className="space-y-6 animate-fade-up text-center">
+        {/* Page 3 */}
+        <section className="min-w-full w-full shrink-0 snap-start snap-always flex flex-col overflow-y-auto no-scrollbar py-6">
+          <div className="my-auto space-y-6 text-center">
             <div className="w-20 h-20 rounded-2xl bg-[#FACC15] border-2 border-[#0F172A] shadow-[4px_4px_0px_#0F172A] mx-auto flex items-center justify-center">
               <BotAvatar size="lg" />
             </div>
@@ -189,11 +186,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               <span>No Keyboard Access • 100% Ephemeral</span>
             </div>
           </div>
-        )}
+        </section>
       </div>
 
       {/* Bottom Step Indicator & Action Button */}
-      <div className="space-y-4 pb-2">
+      <div className="space-y-4 pb-2 shrink-0">
         <div className="flex justify-center items-center gap-1.5">
           <span className={`h-2 rounded-full transition-all duration-300 ${step === 1 ? 'w-7 bg-[#EA580C] border border-[#0F172A]' : 'w-2 bg-[#CBD5E1] border border-[#0F172A]/30'}`}></span>
           <span className={`h-2 rounded-full transition-all duration-300 ${step === 2 ? 'w-7 bg-[#EA580C] border border-[#0F172A]' : 'w-2 bg-[#CBD5E1] border border-[#0F172A]/30'}`}></span>
