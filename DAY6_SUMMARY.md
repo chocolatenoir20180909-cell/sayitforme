@@ -11,7 +11,7 @@
 | 文件 | 改动 |
 |---|---|
 | `src/utils/imageCompressor.ts` | 新增 `isSupportedImageFile()`（仅 JPG / PNG / WebP / HEIC，空 MIME 时按扩展名兜底）与统一 `IMAGE_ERRORS` 英文文案；`compressImage()` 对非图片、0 字节、读取失败、解码失败（`img.onerror`）、画布异常全部转为友好错误，不再抛出内部技术报错；压缩结果为空/非 JPEG 也拦截。 |
-| `src/services/api.ts` | `REQUEST_TIMEOUT_MS` 30s → **25000ms**；新增 `USER_MESSAGES` 统一文案；超时 / 断网 / 429 / 5xx / 损坏 JSON / 缺 options / 截图不可读 / 安全拦截全部细分映射；新增 `isValidReplyPayload()` 严格校验 summary + 3 个 A/B/C 选项（id 集合必须为 A,B,C 且 reply 非空）；支持后端 `UNREADABLE_IMAGE` / `LOW_CONFIDENCE` 错误码与 `lowConfidence: true` 标记。 |
+| `src/services/api.ts` | `REQUEST_TIMEOUT_MS` 30s → **35000ms**（初版 25000ms，后放宽作最长安全保险丝）；新增 `USER_MESSAGES` 统一文案；超时 / 断网 / 429 / 5xx / 损坏 JSON / 缺 options / 截图不可读 / 安全拦截全部细分映射；新增 `isValidReplyPayload()` 严格校验 summary + 3 个 A/B/C 选项（id 集合必须为 A,B,C 且 reply 非空）；支持后端 `UNREADABLE_IMAGE` / `LOW_CONFIDENCE` 错误码与 `lowConfidence: true` 标记。 |
 | `src/types.ts` | 新增 `NoticeKind` / `InlineNotice` 类型，区分"本地校验提示"与"请求失败提示"。 |
 | `src/App.tsx` | 提示状态改为 `InlineNotice`；`handleGenerate` / `handleFollowUp` 加同步 `inFlightRef` 防重复提交；成功后、扣次数前再次调用 `isValidReplyPayload(data)` 做计费前最后一道校验；失败分支只写提示、保留已输入文本 / 截图 / 当前轮次；追问失败卡新增 **Try Again** 按钮且保留原草稿；新增 `handleStartNewNegotiation` 统一清理状态；追问上传复用同一套图片校验。 |
 | `src/components/Workbench.tsx` | 空提交在按钮上方显示 `Please paste a message or upload a screenshot first.`，重新输入或选到有效图片后自动清除；文件选择框 `accept` 收紧为四种格式；非法格式在启动压缩前直接拦截；压缩异常以提示卡展示；请求失败提示卡内新增 **Try Again** 按钮（草稿与图片不清空）；主按钮在请求 / 压缩期间禁用。 |
@@ -51,14 +51,14 @@
   - `handleGenerate` / `handleFollowUp` 的 `catch` 只写入提示对象，文本、截图、轮次状态不动；扣减只存在于成功分支校验通过之后。
 - **结果**：PASS（2 条断网单测 + 计费红线断言通过）。
 
-### ④ 25 秒超时
-- **预期**：`fetch` 挂起 25 秒后由 `AbortController` 中断，提示 `Request timed out. Your connection seems slow—please try again.`，不扣次数。
+### ④ 35 秒超时
+- **预期**：`fetch` 挂起 35 秒后由 `AbortController` 中断，提示 `Request timed out. Your connection seems slow—please try again.`，不扣次数。
 - **验证**：
-  - 断言 `REQUEST_TIMEOUT_MS === 25000`。
-  - 拦截 `setTimeout` 记录请求实际注册的延时 → 捕获到的唯一长延时为 **`25000` ms**（测试里压缩为 15ms 触发以加速）。
+  - 断言 `REQUEST_TIMEOUT_MS === 35000`。
+  - 拦截 `setTimeout` 记录请求实际注册的延时 → 捕获到的唯一长延时为 **`35000` ms**（测试里压缩为 15ms 触发以加速）。
   - mock `fetch` 监听 `signal.abort` 并抛 `AbortError` → `ApiError(kind='timeout')`，文案完全匹配；控制器 `signal` 确实随请求传入 `fetch`。
   - 计时器 `clearTimeout` 放在整个请求（含读取响应体）外层 `finally`，响应体读取阶段卡住同样按超时处理。
-- **结果**：PASS（`request aborts at exactly 25,000 ms and shows the timeout message`）。
+- **结果**：PASS（`request aborts at exactly 35,000 ms and shows the timeout message`）。
 
 ### ⑤ 429 限流
 - **预期**：触发 Workers / 边缘限流时提示 `Too many requests right now. Please wait a moment and try again.`，不扣次数。
@@ -114,7 +114,7 @@
   - `dist/privacy.html` 10.93 kB、`dist/terms.html` 11.86 kB
 - **Worker**：`tsc --noEmit` 0 报错；`GET /health` 返回 `{"status":"ok","model":"gemini-3.8-flash","fallbackModel":"gemini-3.6-flash"}`。
 - **模型权限修复（后续更新）**：确认该 Gemini API Key 仅有 3.8 与 3.6 系列调用权限（原 `gemini-3.1-flash-lite` / `gemini-3.7-flash` 不在权限内，导致上游 403 / 线上 502）。已通过 `GET /v1beta/models` 核对可用模型并实测图片+文本调用：主模型切换为 `gemini-3.8-flash`（3.8 系列唯一非 TTS 文本模型，图片探测约 4.1s），备用模型为 `gemini-3.6-flash`；同步更新 `worker/wrangler.toml` 与 `worker/src/index.ts` 默认值/健康检查，重新部署（Version ID `770f2270-f017-47fe-9431-94b565e31076`）后 `/health` 返回 200，线上真实英文房租谈判请求 `/api/generate` 返回 **HTTP 200**（耗时 22.87s），输出 `summary` 与 A/B/C 三条完整回复。
-  - 备注：后续连续复测时遇到上游 `503 UPSTREAM_BUSY`（耗时 6.5s）及直连 Gemini 也挂起超时，属 3.8/3.6 模型当下容量波动，非配置或权限问题；另外 3.8 Flash 单次生成 20s+，贴近前端 25s 超时阈值，若线上持续偏慢可后续评估放宽超时或换更低延迟模型。
+  - 备注：后续连续复测时遇到上游 `503 UPSTREAM_BUSY`（耗时 6.5s）及直连 Gemini 也挂起超时，属 3.8/3.6 模型当下容量波动，非配置或权限问题；另外 3.8 Flash 单次生成 20s+，贴近原前端 25s 超时阈值；已将 `REQUEST_TIMEOUT_MS` 放宽到 35000ms 作为最长安全保险丝（正常 3 秒返回时仍立即跳转），并核实 Worker 请求已带 `thinkingConfig: { thinkingBudget: 0 }`（线上成功返回 200 的请求即使用该参数，3.8 Flash 接受不报 400）。
 - **⚠️ 线上上游异常（已解决，见上方“模型权限修复”）**：
   - 本轮实测 `POST /api/generate`（文本请求与 1×1 全黑图片请求各 1 次）均返回 `HTTP 502 {"error":"Upstream AI service rejected the request.","code":"UPSTREAM_ERROR"}`。
   - 使用 `worker/.dev.vars` 中的密钥直连 Gemini 校验，Google 返回 `HTTP 403 PERMISSION_DENIED - Permission denied on the service.`，与本轮改动无关（未更换密钥、未改模型配置，Day 5 同一密钥可用）。

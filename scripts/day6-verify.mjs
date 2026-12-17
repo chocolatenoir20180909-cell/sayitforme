@@ -272,11 +272,11 @@ await test('TypeError: Failed to fetch maps to the no-internet message', async (
   restoreFetch();
 });
 
-/* ---------------- 4. 25s timeout ---------------- */
+/* ---------------- 4. 35s timeout ---------------- */
 
-await test('request aborts at exactly 25,000 ms and shows the timeout message', async () => {
-  assert.equal(api.REQUEST_TIMEOUT_MS, 25000);
-  assert.equal(api.REQUEST_TIMEOUT_MS, 25 * 1000);
+await test('request aborts at exactly 35,000 ms and shows the timeout message', async () => {
+  assert.equal(api.REQUEST_TIMEOUT_MS, 35000);
+  assert.equal(api.REQUEST_TIMEOUT_MS, 35 * 1000);
 
   online = true;
   const observedDelays = [];
@@ -296,7 +296,7 @@ await test('request aborts at exactly 25,000 ms and shows the timeout message', 
 
   try {
     await expectApiError(api.generateResponse(TEXT_PAYLOAD), 'timeout', api.USER_MESSAGES.timeout);
-    assert.deepEqual(observedDelays, [25000]);
+    assert.deepEqual(observedDelays, [35000]);
   } finally {
     globalThis.setTimeout = originalSetTimeout;
     restoreFetch();
