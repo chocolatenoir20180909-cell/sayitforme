@@ -1,7 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SceneType, ToneType } from '../types';
+import { InlineNotice, SceneType, ToneType } from '../types';
 import { BotAvatar } from './BotAvatar';
-import { compressImage } from '../utils/imageCompressor';
+import {
+  compressImage,
+  isSupportedImageFile,
+  IMAGE_ERRORS,
+} from '../utils/imageCompressor';
 import {
   ShieldCheck,
   Image,
@@ -14,6 +18,7 @@ import {
   AlertTriangle,
   X,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 
 interface WorkbenchProps {
@@ -26,6 +31,8 @@ interface WorkbenchProps {
   imageBase64: string | undefined;
   setImageBase64: (base64: string | undefined) => void;
   onGenerate: () => void;
+  /** Retry the last request without losing the typed text or screenshot. */
+  onRetry: () => void;
   isLoading: boolean;
   freeTriesLeft: number;
   isSubscribed: boolean;
@@ -36,7 +43,7 @@ interface WorkbenchProps {
   onOpenSaved: () => void;
   onOpenSettings: () => void;
   /** Friendly inline notice for validation / network / safety / parse errors. */
-  notice: string | null;
+  notice: InlineNotice | null;
   onDismissNotice: () => void;
 }
 
@@ -57,6 +64,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   imageBase64,
   setImageBase64,
   onGenerate,
+  onRetry,
   isLoading,
   freeTriesLeft,
   isSubscribed,
@@ -103,6 +111,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // Intercept non-image files immediately; never touch the decoder.
+    if (!isSupportedImageFile(file)) {
+      setCompressError(IMAGE_ERRORS.unsupported);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setCompressing(true);
     setCompressError(null);
 
@@ -111,10 +126,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
       setImageBase64(compressedData);
       onDismissNotice();
     } catch (err) {
-      setCompressError(
-        (err as Error).message ||
-          'We could not read that image. Please choose a JPG or PNG screenshot and try again.'
-      );
+      setCompressError((err as Error)?.message || IMAGE_ERRORS.unreadable);
     } finally {
       setCompressing(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -287,13 +299,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           className="w-full bg-white border-2 border-[#0F172A] rounded-xl p-3 text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#EA580C] transition-colors resize-none"
         />
 
-        {/* Image Attachment preview / Canvas button */}
+        {/* Image attachment preview / on-device compression button */}
         <div className="flex items-center justify-between pt-1">
           <div>
             <input
               type="file"
               ref={fileInputRef}
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic"
               onChange={handleImageChange}
               className="hidden"
             />
@@ -332,13 +344,19 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         </div>
 
         {compressError && (
-          <p className="text-xs font-semibold text-[#9A3412] mt-1" role="alert">
-            {compressError}
-          </p>
+          <div
+            role="alert"
+            className="flex items-start gap-2 bg-[#FFEDD5] border-2 border-[#0F172A] rounded-xl p-2.5 shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+          >
+            <AlertTriangle className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
+            <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed">
+              {compressError}
+            </p>
+          </div>
         )}
       </div>
 
-      {/* Friendly error notice: never consumes a free try */}
+      {/* Friendly notice above the main button: never consumes a free try */}
       {notice && (
         <div
           role="alert"
@@ -346,11 +364,28 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         >
           <AlertTriangle className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold text-[#9A3412]">Let&apos;s try that again</p>
-            <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed mt-0.5">{notice}</p>
-            <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
-              ✓ No free try was used.
-            </p>
+            {notice.kind === 'error' ? (
+              <>
+                <p className="text-xs font-extrabold text-[#9A3412]">Let&apos;s try that again</p>
+                <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed mt-0.5">
+                  {notice.text}
+                </p>
+                <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
+                  ✓ No free try was used.
+                </p>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  disabled={isBusy}
+                  className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Try Again</span>
+                </button>
+              </>
+            ) : (
+              <p className="text-xs font-extrabold text-[#9A3412] leading-relaxed">{notice.text}</p>
+            )}
           </div>
           <button
             onClick={onDismissNotice}

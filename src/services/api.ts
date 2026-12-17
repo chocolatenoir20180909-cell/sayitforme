@@ -1,30 +1,48 @@
-import { GenerateRequestBody, GenerateResponseBody, ApiErrorResponse } from '../types';
+import {
+  GenerateRequestBody,
+  GenerateResponseBody,
+  ApiErrorResponse,
+  ReplyOption,
+} from '../types';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'https://sayitforme-worker.sayitforme.workers.dev/api/generate';
 
 /** Hard ceiling for one generation request so a stalled network never spins forever. */
-const REQUEST_TIMEOUT_MS = 30000;
+export const REQUEST_TIMEOUT_MS = 25000;
+
+export const USER_MESSAGES = {
+  emptyInput: 'Please paste a message or upload a screenshot first.',
+  offline: 'No internet connection. Please check your network and try again.',
+  timeout: 'Request timed out. Your connection seems slow—please try again.',
+  rateLimited: 'Too many requests right now. Please wait a moment and try again.',
+  server: 'Our AI coach hit a temporary snag. Please tap retry—no free trial credit was used.',
+  unreadableImage:
+    "We couldn't clearly read the text in that screenshot. Try uploading a sharper crop or pasting the message directly.",
+  safety:
+    'This request was blocked by our safety filter. Try rephrasing it without sensitive or threatening details.',
+} as const;
 
 export type ApiErrorKind =
   | 'empty'
   | 'network'
   | 'timeout'
-  | 'image'
+  | 'rate_limit'
+  | 'unreadable'
   | 'parse'
   | 'safety'
   | 'server';
 
-export const FRIENDLY_ERRORS: Record<Exclude<ApiErrorKind, 'empty'>, string> = {
-  network: 'You appear to be offline. Check your internet connection and try again.',
-  timeout: 'The request took too long and timed out. Please try again.',
-  image:
-    "We couldn't read that screenshot clearly. Try uploading a sharper, closer crop of the message.",
-  parse:
-    'The reply came back in an unexpected format. Please try again — the second attempt usually works.',
-  safety:
-    'This request was blocked by our safety filter. Try rephrasing it without sensitive or threatening details.',
-  server: 'The service is having trouble right now. Please try again in a moment.',
+/** Backwards-compatible lookup of the calm, user-facing sentence for each error kind. */
+export const FRIENDLY_ERRORS: Record<ApiErrorKind, string> = {
+  empty: USER_MESSAGES.emptyInput,
+  network: USER_MESSAGES.offline,
+  timeout: USER_MESSAGES.timeout,
+  rate_limit: USER_MESSAGES.rateLimited,
+  unreadable: USER_MESSAGES.unreadableImage,
+  parse: USER_MESSAGES.server,
+  safety: USER_MESSAGES.safety,
+  server: USER_MESSAGES.server,
 };
 
 export class ApiError extends Error {
@@ -37,9 +55,48 @@ export class ApiError extends Error {
   }
 }
 
-function classifyHttpError(status: number, data: ApiErrorResponse | null, hasImage: boolean): ApiError {
-  const code = data?.code || '';
+/** Strict check that a reply really contains a summary plus three usable A/B/C options. */
+export function isValidReplyPayload(data: unknown): data is GenerateResponseBody {
+  if (!data || typeof data !== 'object') return false;
+
+  const candidate = data as Partial<GenerateResponseBody>;
+  if (typeof candidate.summary !== 'string' || candidate.summary.trim().length === 0) return false;
+  if (!Array.isArray(candidate.options) || candidate.options.length !== 3) return false;
+
+  const validIds = ['A', 'B', 'C'];
+  const seenIds: string[] = [];
+
+  const allValid = candidate.options.every((option) => {
+    if (!option || typeof option !== 'object') return false;
+    const opt = option as Partial<ReplyOption>;
+    if (typeof opt.id !== 'string' || !validIds.includes(opt.id)) return false;
+    seenIds.push(opt.id);
+    return (
+      typeof opt.strategy === 'string' &&
+      opt.strategy.trim().length > 0 &&
+      typeof opt.tag === 'string' &&
+      typeof opt.reply === 'string' &&
+      opt.reply.trim().length > 0
+    );
+  });
+
+  if (!allValid) return false;
+  return Array.from(new Set(seenIds)).sort().join(',') === 'A,B,C';
+}
+
+function isUnreadableCode(code: string): boolean {
+  return code === 'UNREADABLE_IMAGE' || code === 'LOW_CONFIDENCE' || code === 'UNREADABLE';
+}
+
+function classifyHttpError(
+  status: number,
+  data: ApiErrorResponse | null,
+  hasImage: boolean,
+  hasText: boolean
+): ApiError {
+  const code = (data?.code || '').toUpperCase();
   const raw = (data?.error || '').toLowerCase();
+  const imageOnly = hasImage && !hasText;
 
   // 1. Safety / policy block from the model or the edge.
   if (
@@ -47,106 +104,108 @@ function classifyHttpError(status: number, data: ApiErrorResponse | null, hasIma
     status === 451 ||
     /safety|blocked|prohibited|policy|unsafe|violat/.test(raw)
   ) {
-    return new ApiError(FRIENDLY_ERRORS.safety, 'safety');
+    return new ApiError(USER_MESSAGES.safety, 'safety');
   }
 
-  // 2. Worker-side abuse protection (per-IP rate limit).
-  if (code === 'RATE_LIMITED') {
-    return new ApiError('Too many requests in a short time. Please wait a moment and try again.', 'server');
+  // 2. Screenshot contained no readable message (explicit low-confidence signal).
+  if (isUnreadableCode(code)) {
+    return new ApiError(USER_MESSAGES.unreadableImage, 'unreadable');
   }
 
-  // 3. Upstream model busy / rate limited.
-  if (code === 'UPSTREAM_BUSY' || status === 429 || status === 503) {
-    return new ApiError('The coach is handling a lot of requests right now. Please try again in a few seconds.', 'server');
+  // 3. Per-IP rate limit on the edge / Worker: every 429 gets the same calm notice.
+  if (status === 429 || code === 'RATE_LIMITED') {
+    return new ApiError(USER_MESSAGES.rateLimited, 'rate_limit');
   }
 
-  // 3. Unreadable screenshot or malformed AI output.
+  // 4. Unreadable screenshot or malformed AI output.
   if (
     code === 'PARSE_ERROR' ||
     /parse|structure|json|empty response|did not match|invalid strategy|unreadable|too blurry/.test(raw)
   ) {
-    if (hasImage) return new ApiError(FRIENDLY_ERRORS.image, 'image');
-    return new ApiError(FRIENDLY_ERRORS.parse, 'parse');
+    if (imageOnly) return new ApiError(USER_MESSAGES.unreadableImage, 'unreadable');
+    return new ApiError(USER_MESSAGES.server, 'parse');
   }
 
-  // 4. Everything else is a transient server-side problem.
-  if (status >= 500) return new ApiError(FRIENDLY_ERRORS.server, 'server');
-
-  // 400 validation errors are technical; surface a friendly message, not raw field names.
-  if (status === 400) return new ApiError(FRIENDLY_ERRORS.server, 'server');
-
-  return new ApiError(FRIENDLY_ERRORS.server, 'server');
+  // 5. Edge / upstream failures (500 / 502 / 503) and any other unexpected status.
+  return new ApiError(USER_MESSAGES.server, 'server');
 }
 
 export async function generateResponse(payload: GenerateRequestBody): Promise<GenerateResponseBody> {
+  const hasText = Boolean(payload.text && payload.text.trim().length > 0);
   const hasImage = Boolean(payload.imageBase64 && payload.imageBase64.trim().length > 0);
+  const imageOnly = hasImage && !hasText;
 
-  // Client-side validation: must have text or imageBase64. Never reaches the network.
-  if (!payload.text?.trim() && !hasImage) {
-    throw new ApiError('Please paste the message or attach a screenshot first.', 'empty');
+  // Client-side validation: must have text or a screenshot. Never reaches the network.
+  if (!hasText && !hasImage) {
+    throw new ApiError(USER_MESSAGES.emptyInput, 'empty');
   }
 
   // Fast-fail when the browser already knows the device is offline.
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    throw new ApiError(FRIENDLY_ERRORS.network, 'network');
+    throw new ApiError(USER_MESSAGES.offline, 'network');
   }
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
 
-  let response: Response;
   try {
-    response = await fetch(API_BASE_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') {
-      throw new ApiError(FRIENDLY_ERRORS.timeout, 'timeout');
-    }
-    throw new ApiError(FRIENDLY_ERRORS.network, 'network');
-  } finally {
-    window.clearTimeout(timer);
-  }
-
-  if (!response.ok) {
-    let errorData: ApiErrorResponse | null = null;
+    let response: Response;
     try {
-      errorData = (await response.json()) as ApiErrorResponse;
-    } catch {
-      errorData = null;
+      response = await fetch(API_BASE_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (timedOut || (err as Error)?.name === 'AbortError') {
+        throw new ApiError(USER_MESSAGES.timeout, 'timeout');
+      }
+      // TypeError: Failed to fetch and every other transport failure never reached the server.
+      throw new ApiError(USER_MESSAGES.offline, 'network');
     }
-    throw classifyHttpError(response.status, errorData, hasImage);
+
+    if (!response.ok) {
+      let errorData: ApiErrorResponse | null = null;
+      try {
+        errorData = (await response.json()) as ApiErrorResponse;
+      } catch {
+        if (timedOut) throw new ApiError(USER_MESSAGES.timeout, 'timeout');
+        errorData = null;
+      }
+      throw classifyHttpError(response.status, errorData, hasImage, hasText);
+    }
+
+    let data: GenerateResponseBody;
+    try {
+      data = (await response.json()) as GenerateResponseBody;
+    } catch {
+      if (timedOut) throw new ApiError(USER_MESSAGES.timeout, 'timeout');
+      // Corrupted / non-JSON body from the edge.
+      throw new ApiError(USER_MESSAGES.server, 'parse');
+    }
+
+    // Low-confidence hint from the backend (screenshot had no usable text).
+    if ((data as unknown as { lowConfidence?: boolean } | null)?.lowConfidence === true) {
+      throw new ApiError(USER_MESSAGES.unreadableImage, 'unreadable');
+    }
+
+    // Strict shape validation: a truncated / garbled reply is never shown as a result.
+    if (!isValidReplyPayload(data)) {
+      throw new ApiError(
+        imageOnly ? USER_MESSAGES.unreadableImage : USER_MESSAGES.server,
+        imageOnly ? 'unreadable' : 'parse'
+      );
+    }
+
+    return data;
+  } finally {
+    clearTimeout(timer);
   }
-
-  let data: GenerateResponseBody;
-  try {
-    data = (await response.json()) as GenerateResponseBody;
-  } catch {
-    throw new ApiError(hasImage ? FRIENDLY_ERRORS.image : FRIENDLY_ERRORS.parse, hasImage ? 'image' : 'parse');
-  }
-
-  // Validate response shape strictly so a truncated / garbled reply is never shown as a result.
-  const validOptions =
-    Array.isArray(data?.options) &&
-    data.options.length === 3 &&
-    data.options.every(
-      (opt) =>
-        opt &&
-        typeof opt.reply === 'string' &&
-        opt.reply.trim().length > 0 &&
-        typeof opt.strategy === 'string' &&
-        typeof opt.tag === 'string' &&
-        ['A', 'B', 'C'].includes(opt.id)
-    );
-
-  if (typeof data?.summary !== 'string' || !data.summary.trim() || !validOptions) {
-    throw new ApiError(hasImage ? FRIENDLY_ERRORS.image : FRIENDLY_ERRORS.parse, hasImage ? 'image' : 'parse');
-  }
-
-  return data;
 }

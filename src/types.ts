@@ -34,6 +34,14 @@ export interface GenerateResponseBody {
   options: [ReplyOption, ReplyOption, ReplyOption];
 }
 
+/** Inline message shown above the main actions. Validation = local hint, error = request failed. */
+export type NoticeKind = 'validation' | 'error';
+
+export interface InlineNotice {
+  text: string;
+  kind: NoticeKind;
+}
+
 export interface ApiErrorResponse {
   error: string;
   code?: string;

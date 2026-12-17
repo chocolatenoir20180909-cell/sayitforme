@@ -23,6 +23,7 @@ import {
   Info,
   Clock,
   Plus,
+  RefreshCw,
 } from 'lucide-react';
 
 import { Onboarding } from './components/Onboarding';
@@ -31,13 +32,19 @@ import { PaywallModal } from './components/PaywallModal';
 import { TrackerModal } from './components/TrackerModal';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { BotAvatar } from './components/BotAvatar';
-import { compressImage, triggerHaptic } from './utils/imageCompressor';
-import { generateResponse, ApiError } from './services/api';
+import { compressImage, triggerHaptic, IMAGE_ERRORS } from './utils/imageCompressor';
+import {
+  generateResponse,
+  ApiError,
+  USER_MESSAGES,
+  isValidReplyPayload,
+} from './services/api';
 import { generateMockResponse } from './data/mockResponses';
 import type {
   ChatMessage,
   GenerateRequestBody,
   GenerateResponseBody,
+  InlineNotice,
   ReplyOption,
   SavedScriptItem,
   SceneType,
@@ -482,7 +489,7 @@ export default function App() {
   const [userInputText, setUserInputText] = useState('');
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
-  const [generateNotice, setGenerateNotice] = useState<string | null>(null);
+  const [generateNotice, setGenerateNotice] = useState<InlineNotice | null>(null);
 
   /* ---- results / follow-up ---- */
   const [rounds, setRounds] = useState<ResultRound[]>([]);
@@ -494,7 +501,7 @@ export default function App() {
   const [followUpImage, setFollowUpImage] = useState<string | undefined>(undefined);
   const [followUpLoading, setFollowUpLoading] = useState(false);
   const [followUpCompressing, setFollowUpCompressing] = useState(false);
-  const [followUpError, setFollowUpError] = useState<string | null>(null);
+  const [followUpError, setFollowUpError] = useState<InlineNotice | null>(null);
 
   /* ---- saved scripts filter ---- */
   const [savedFilter, setSavedFilter] = useState<SavedFilter>('all');
@@ -502,6 +509,10 @@ export default function App() {
   const copyTimer = useRef<number | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const followUpFileRef = useRef<HTMLInputElement | null>(null);
+  // Synchronous guards: state updates are async, so double-taps in the same
+  // frame could otherwise fire two paid requests before the button re-renders.
+  const generateInFlightRef = useRef(false);
+  const followUpInFlightRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -578,6 +589,9 @@ export default function App() {
   /* ---- handlers: generation ---- */
 
   const handleGenerate = async () => {
+    // Ignore repeat taps while a request is already in flight.
+    if (generateInFlightRef.current) return;
+
     // Hard paywall gate: 0 free tries and not Pro never reaches the API.
     if (!user.isSubscribed && user.freeTriesLeft <= 0) {
       setPaywallMode('hard');
@@ -587,14 +601,14 @@ export default function App() {
 
     const trimmed = userInputText.trim();
 
-    // Case 1: nothing typed and no screenshot. Friendly inline notice; zero quota impact.
+    // Nothing typed and no screenshot: inline hint above the button, zero network calls.
     if (!trimmed && !imageBase64) {
-      setGenerateNotice('Please paste the message or attach a screenshot first, then tap Craft My Response.');
-      showToast('Please paste the message or attach a screenshot first.', 'warn');
+      setGenerateNotice({ kind: 'validation', text: USER_MESSAGES.emptyInput });
       return;
     }
 
     setGenerateNotice(null);
+    generateInFlightRef.current = true;
     setIsLoading(true);
     try {
       const payload: GenerateRequestBody = {
@@ -604,6 +618,11 @@ export default function App() {
         tone,
       };
       const data = await requestStrategies(payload);
+
+      // Final billing guard: only a complete, valid A/B/C reply can unlock the result view.
+      if (!isValidReplyPayload(data)) {
+        throw new ApiError(USER_MESSAGES.server, 'server');
+      }
 
       const round: ResultRound = {
         id: `r-${Date.now()}`,
@@ -637,18 +656,22 @@ export default function App() {
       setView('results');
       window.scrollTo({ top: 0 });
     } catch (err) {
-      // Cases 2-4 (network / timeout, blurry image or parse failure, safety block):
-      // show a friendly English notice and DO NOT deduct a free try.
-      setGenerateNotice(
-        toFriendlyError(err, 'Could not craft replies right now. Please try again in a moment.')
-      );
+      // Every failure path (offline, timeout, 429, 5xx, garbled reply, unreadable
+      // screenshot, safety block) shows a friendly notice and NEVER deducts a free try.
+      setGenerateNotice({
+        kind: 'error',
+        text: toFriendlyError(err, USER_MESSAGES.server),
+      });
     } finally {
+      generateInFlightRef.current = false;
       setIsLoading(false);
     }
   };
 
   const handleFollowUp = async () => {
     if (!currentRound) return;
+    // Ignore repeat taps while a follow-up request is already in flight.
+    if (followUpInFlightRef.current) return;
 
     // Hard paywall gate: 0 free tries and not Pro never reaches the API.
     if (!user.isSubscribed && user.freeTriesLeft <= 0) {
@@ -660,11 +683,15 @@ export default function App() {
     const trimmed = followUpText.trim();
 
     if (!trimmed && !followUpImage) {
-      setFollowUpError('Please paste their new reply or attach a screenshot first.');
+      setFollowUpError({
+        kind: 'validation',
+        text: 'Please paste their new reply or upload a screenshot first.',
+      });
       return;
     }
 
     setFollowUpError(null);
+    followUpInFlightRef.current = true;
     setFollowUpLoading(true);
     try {
       const history: ChatMessage[] = rounds.flatMap((r) => [
@@ -684,6 +711,11 @@ export default function App() {
       };
 
       const data = await requestStrategies(payload);
+
+      // Same final billing guard as the first round.
+      if (!isValidReplyPayload(data)) {
+        throw new ApiError(USER_MESSAGES.server, 'server');
+      }
 
       const nextRound: ResultRound = {
         id: `r-${Date.now()}`,
@@ -716,9 +748,14 @@ export default function App() {
       showToast(`Round ${nextRound.roundNumber} tactics ready.`, 'success');
       resultsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
-      // Same protection as the first round: friendly notice, free try untouched.
-      setFollowUpError(toFriendlyError(err, 'Could not counter their reply right now. Please try again.'));
+      // Same protection as the first round: the draft and screenshot stay in place,
+      // a friendly notice appears with a Try Again action, and the free try is untouched.
+      setFollowUpError({
+        kind: 'error',
+        text: toFriendlyError(err, USER_MESSAGES.server),
+      });
     } finally {
+      followUpInFlightRef.current = false;
       setFollowUpLoading(false);
     }
   };
@@ -732,11 +769,26 @@ export default function App() {
       const compressed = await compressImage(file);
       setFollowUpImage(compressed);
     } catch (err) {
-      setFollowUpError((err as Error).message || 'Image compression failed.');
+      setFollowUpError({
+        kind: 'validation',
+        text: toFriendlyError(err, IMAGE_ERRORS.unreadable),
+      });
     } finally {
       setFollowUpCompressing(false);
       if (followUpFileRef.current) followUpFileRef.current.value = '';
     }
+  };
+
+  const handleStartNewNegotiation = () => {
+    setRounds([]);
+    setActiveReceiptKey(null);
+    setFollowUpOpen(false);
+    setFollowUpText('');
+    setFollowUpImage(undefined);
+    setFollowUpError(null);
+    setGenerateNotice(null);
+    setView('workbench');
+    window.scrollTo({ top: 0 });
   };
 
   /* ---- handlers: copy / save / tracker / report ---- */
@@ -900,6 +952,7 @@ export default function App() {
         imageBase64={imageBase64}
         setImageBase64={setImageBase64}
         onGenerate={handleGenerate}
+        onRetry={handleGenerate}
         isLoading={isLoading}
         freeTriesLeft={user.freeTriesLeft}
         isSubscribed={user.isSubscribed}
@@ -1257,12 +1310,7 @@ export default function App() {
                   : 'No free tries left — upgrade to keep countering.'}
             </p>
             <button
-              onClick={() => {
-                setRounds([]);
-                setActiveReceiptKey(null);
-                setView('workbench');
-                window.scrollTo({ top: 0 });
-              }}
+              onClick={handleStartNewNegotiation}
               className="w-full py-4 rounded-xl bg-[#FCD34D] hover:bg-[#FACC15] text-[#111827] font-extrabold text-base flex items-center justify-center gap-2 border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150"
             >
               <Plus className="w-5 h-5 text-[#111827]" />
@@ -1293,7 +1341,10 @@ export default function App() {
             <textarea
               rows={3}
               value={followUpText}
-              onChange={(e) => setFollowUpText(e.target.value)}
+              onChange={(e) => {
+                setFollowUpText(e.target.value);
+                if (followUpError?.kind === 'validation') setFollowUpError(null);
+              }}
               placeholder="e.g. Still no. That's my final offer..."
               className={`w-full rounded-xl p-3 text-sm resize-none ${INPUT}`}
             />
@@ -1303,7 +1354,7 @@ export default function App() {
                 <input
                   type="file"
                   ref={followUpFileRef}
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic"
                   onChange={handleFollowUpImageChange}
                   className="hidden"
                 />
@@ -1346,14 +1397,31 @@ export default function App() {
                 className="flex items-start gap-2 bg-[#FFEDD5] border-2 border-[#0F172A] rounded-xl p-3 shadow-[2px_2px_0px_#0F172A] animate-fade-up"
               >
                 <AlertTriangle className="w-4 h-4 text-[#9A3412] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#9A3412]">Let&apos;s try that again</p>
-                  <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed mt-0.5">
-                    {followUpError}
-                  </p>
-                  <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
-                    ✓ No free try was used.
-                  </p>
+                <div className="min-w-0 flex-1">
+                  {followUpError.kind === 'error' ? (
+                    <>
+                      <p className="text-xs font-extrabold text-[#9A3412]">Let&apos;s try that again</p>
+                      <p className="text-[11px] font-semibold text-[#9A3412] leading-relaxed mt-0.5">
+                        {followUpError.text}
+                      </p>
+                      <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
+                        ✓ No free try was used.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleFollowUp}
+                        disabled={followUpLoading || followUpCompressing}
+                        className="mt-2 inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] disabled:opacity-60 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Try Again</span>
+                      </button>
+                    </>
+                  ) : (
+                    <p className="text-xs font-extrabold text-[#9A3412] leading-relaxed">
+                      {followUpError.text}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -1389,12 +1457,7 @@ export default function App() {
                   : `${attemptsLeft} free ${attemptsLeft === 1 ? 'try' : 'tries'} left`}
               </span>
               <button
-                onClick={() => {
-                  setRounds([]);
-                  setActiveReceiptKey(null);
-                  setView('workbench');
-                  window.scrollTo({ top: 0 });
-                }}
+                onClick={handleStartNewNegotiation}
                 className="text-[11px] font-extrabold text-[#475569] underline underline-offset-2 hover:text-[#0F172A] py-1"
               >
                 Start over with a new prompt

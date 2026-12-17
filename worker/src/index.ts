@@ -381,6 +381,14 @@ export default {
           !Array.isArray(parsedJson.options) ||
           parsedJson.options.length !== 3
         ) {
+          // The model explicitly flagged that the screenshot had no readable message.
+          if (parsedJson?.code === 'UNREADABLE_IMAGE') {
+            return errorResponse(
+              'No readable message text was found in the screenshot.',
+              422,
+              'UNREADABLE_IMAGE'
+            );
+          }
           return errorResponse(
             'Upstream AI response structure did not match expected format.',
             502,

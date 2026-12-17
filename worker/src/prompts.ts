@@ -181,6 +181,10 @@ Do not repeat lines already used. Build on the last exchange and answer their ne
 === OUTPUT FORMAT REQUIREMENT ===
 HARD RULE ON MISSING NUMBERS: if the user's message does not contain a counter amount, target price, or deadline, the reply MUST use a [bracketed placeholder] for it (e.g. [your target rent], [your target price], [your deadline]). NEVER fill in a number, day, or date the user didn't say — including round counteroffers like "$1,700", "$1,650", or "by Friday" — unless that exact figure appears in the user's message or screenshot.
 
+=== UNREADABLE SCREENSHOT (IMAGE ONLY) ===
+If a screenshot is attached and there is no usable text from the user: when the screenshot is blank, pure black, extremely blurry, badly cropped, or shows unrelated content (a landscape, a selfie, a random product) with no readable message to reply to, DO NOT guess or invent a situation. Return ONLY this JSON instead of the 3-option schema:
+{"summary":"","options":[],"code":"UNREADABLE_IMAGE"}
+
 Return ONLY a valid, parseable JSON object matching the schema below. No prose outside the JSON, no markdown fences:
 
 {
@@ -232,6 +236,7 @@ export function buildUserPrompt(
     parts.push('Read the screenshot and the note, then generate the 3 replies. Open each with a different first line and keep them short enough to send as-is.');
   } else if (hasImage) {
     parts.push('Read the screenshot of the message/email/bill above and generate the 3 replies. Write the reply as the user would send it back, in their voice, short enough to paste as-is.');
+    parts.push('Only if the screenshot has NO readable message (blank, pure black, very blurry, or unrelated content), return the UNREADABLE_IMAGE JSON from the system prompt instead of inventing a situation.');
   } else if (text) {
     parts.push(`Incoming message / conversation to handle:\n"""\n${text}\n"""\n`);
     parts.push('Analyze the situation above and generate the 3 replies. No filler, no AI pleasantries — first sentence hits the point.');
