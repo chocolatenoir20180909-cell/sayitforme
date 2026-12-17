@@ -361,7 +361,7 @@ const ReportModal: FC<{
 
   return (
     <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-up">
-      <div className="bg-[#FAF6EE] border-2 border-[#0F172A] w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 text-[#0F172A] shadow-[5px_5px_0px_#0F172A] space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-[#FAF8F5] border-2 border-[#0F172A] w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 text-[#0F172A] shadow-[5px_5px_0px_#0F172A] space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#FFEDD5] border-2 border-[#0F172A] flex items-center justify-center text-[#9A3412] shadow-[2px_2px_0px_#0F172A]">
@@ -1221,7 +1221,7 @@ export default function App() {
 
                   {/* Savings estimate strip (slides open after Save) */}
                   {isReceiptOpen && (
-                    <div className="bg-[#FAF6EE] border-2 border-[#0F172A] rounded-xl p-3 space-y-2.5 shadow-[2px_2px_0px_#0F172A] animate-fade-up">
+                    <div className="bg-[#FAF8F5] border-2 border-[#0F172A] rounded-xl p-3 space-y-2.5 shadow-[2px_2px_0px_#0F172A] animate-fade-up">
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-xs font-extrabold text-[#0F172A] flex items-center gap-1.5">
                           <DollarSign className="w-3.5 h-3.5 text-[#EA580C]" />
@@ -1569,7 +1569,7 @@ export default function App() {
               <div key={item.id} className={`${CARD} p-4 space-y-2.5`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FAF6EE] border-2 border-[#0F172A] text-[10px] font-extrabold text-[#0F172A]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FAF8F5] border-2 border-[#0F172A] text-[10px] font-extrabold text-[#0F172A]">
                       {SCENE_META[item.scene].emoji} {SCENE_META[item.scene].label}
                     </span>
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full border-2 border-[#0F172A] text-[10px] font-extrabold ${strategyBadgeClass(item.strategy)}`}>
@@ -1642,7 +1642,7 @@ export default function App() {
 
   return (
     <>
-      <div className="min-h-screen w-full bg-[#FAF6EE] flex justify-center">
+      <div className="min-h-screen w-full bg-[#FAF8F5] flex justify-center">
         <div
           className="w-full max-w-md min-h-screen flex flex-col px-4 sm:px-5"
           style={{

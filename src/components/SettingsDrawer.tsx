@@ -125,11 +125,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
-        className="relative h-full w-full max-w-[400px] bg-[#FAF6EE] border-l-2 border-[#0F172A] shadow-[-5px_0px_0px_#0F172A] flex flex-col animate-slide-in"
+        className="relative h-full w-full max-w-[400px] bg-[#FAF8F5] border-l-2 border-[#0F172A] shadow-[-5px_0px_0px_#0F172A] flex flex-col animate-slide-in"
       >
         {/* Header */}
         <div
-          className="flex items-center justify-between gap-3 px-4 pb-3 border-b-2 border-[#0F172A] bg-[#FAF6EE]"
+          className="flex items-center justify-between gap-3 px-4 pb-3 border-b-2 border-[#0F172A] bg-[#FAF8F5]"
           style={{ paddingTop: 'calc(env(safe-area-inset-top) + 14px)' }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -230,7 +230,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
           {/* Saved Scripts */}
           <section className={`${CARD} overflow-hidden`}>
-            <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[#FAF6EE] border-b-2 border-[#0F172A]">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 bg-[#FAF8F5] border-b-2 border-[#0F172A]">
               <span className="flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
                 <Bookmark className="w-3.5 h-3.5 text-[#EA580C]" />
                 Saved Scripts
@@ -255,7 +255,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   return (
                     <div key={item.id} className="p-3 space-y-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FAF6EE] border-2 border-[#0F172A] text-[10px] font-extrabold text-[#0F172A]">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FAF8F5] border-2 border-[#0F172A] text-[10px] font-extrabold text-[#0F172A]">
                           {SCENE_LABEL[item.scene]}
                         </span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border-2 border-[#0F172A] text-[10px] font-extrabold text-[#475569]">
@@ -294,7 +294,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
           {/* Privacy & Policies */}
           <section className={`${CARD} overflow-hidden`}>
-            <div className="px-4 py-3 bg-[#FAF6EE] border-b-2 border-[#0F172A] text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
+            <div className="px-4 py-3 bg-[#FAF8F5] border-b-2 border-[#0F172A] text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
               Privacy &amp; Policies
             </div>
             <div className="px-4 py-3 border-b-2 border-[#0F172A]/10 flex items-start gap-2 text-[11px] font-semibold text-[#475569] leading-relaxed">
@@ -344,7 +344,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
           {/* Local Data */}
           <section className={`${CARD} overflow-hidden`}>
-            <div className="px-4 py-3 bg-[#FAF6EE] border-b-2 border-[#0F172A] text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
+            <div className="px-4 py-3 bg-[#FAF8F5] border-b-2 border-[#0F172A] text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
               Local Data
             </div>
             <button onClick={onReplayOnboarding} className={ROW}>

@@ -1,8 +1,11 @@
 /**
  * Client-side image preparation for screenshots.
- * Rule: compress on the device before sending anything (max dimension <= 1080px, JPEG quality 0.7).
+ * Rule: compress on the device before sending anything (max dimension <= 800px, JPEG quality 0.72).
  * Raw files never leave the device.
  */
+
+export const MAX_IMAGE_DIMENSION = 800;
+export const JPEG_EXPORT_QUALITY = 0.72;
 
 export const ALLOWED_IMAGE_TYPES = [
   'image/jpeg',
@@ -75,7 +78,7 @@ export async function compressImage(file: File): Promise<string> {
                 return;
               }
 
-              const maxDim = 1080;
+              const maxDim = MAX_IMAGE_DIMENSION;
               let width = img.width;
               let height = img.height;
 
@@ -101,7 +104,7 @@ export async function compressImage(file: File): Promise<string> {
 
               ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+              const compressedDataUrl = canvas.toDataURL('image/jpeg', JPEG_EXPORT_QUALITY);
               if (
                 typeof compressedDataUrl !== 'string' ||
                 !compressedDataUrl.startsWith('data:image/jpeg') ||

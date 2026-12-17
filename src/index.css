@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    background-color: #FAF6EE;
+    background-color: #FAF8F5;
     color: #0F172A;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
     -webkit-tap-highlight-color: transparent;
@@ -18,7 +18,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #FAF6EE;
+  background: #FAF8F5;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -118,4 +118,166 @@
 
 .animate-slide-in {
   animation: slideInRight 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Day 7 pop-comic onboarding animations                               */
+/* ------------------------------------------------------------------ */
+
+.ob-orange-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obBubbleSmash 4.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes obBubbleSmash {
+  0%, 10% { transform: translate(0, 0) rotate(0deg); }
+  30% { transform: translate(-68px, -42px) rotate(-4deg); }
+  38% { transform: translate(-64px, -40px) rotate(-2deg); }
+  47% { transform: translate(-2px, 3px) rotate(2deg); }
+  58%, 100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.ob-rent-bubble {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obRentHit 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes obRentHit {
+  0%, 38% { transform: translate(0, 0) rotate(0deg); }
+  42% { transform: translate(9px, -5px) rotate(5deg); }
+  47% { transform: translate(3px, 2px) rotate(-4deg); }
+  53% { transform: translate(7px, -2px) rotate(3deg); }
+  60%, 100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.ob-crack {
+  animation: obCrack 4.2s ease-out infinite;
+}
+
+@keyframes obCrack {
+  0%, 38% { opacity: 0; }
+  41%, 72% { opacity: 1; }
+  84%, 100% { opacity: 0; }
+}
+
+.ob-impact {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obImpact 4.2s ease-out infinite;
+}
+
+@keyframes obImpact {
+  0%, 36% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  42% { opacity: 1; transform: scale(1.1) rotate(8deg); }
+  50% { opacity: 0; transform: scale(1.5) rotate(14deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+}
+
+.ob-fist-charge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obFistCharge 1.5s ease-in-out infinite;
+}
+
+@keyframes obFistCharge {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.16) rotate(-4deg); }
+  60% { transform: scale(1.06) rotate(2deg); }
+}
+
+.ob-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obGlow 1.5s ease-in-out infinite;
+}
+
+@keyframes obGlow {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 0.95; transform: scale(1.14); }
+}
+
+.ob-bolt {
+  animation: obBolt 0.9s steps(2, end) infinite;
+}
+
+@keyframes obBolt {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+.ob-rub-hands {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obRub 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes obRub {
+  from { transform: translateX(-2px) rotate(-2deg); }
+  to { transform: translateX(2px) rotate(2deg); }
+}
+
+.ob-sticker {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obSticker 3.4s ease-in-out infinite;
+}
+
+@keyframes obSticker {
+  0%, 100% { transform: rotate(-2deg) translateY(0); }
+  50% { transform: rotate(1.5deg) translateY(-3px); }
+}
+
+.ob-burst-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: obBurstPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes obBurstPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+/* Paywall badge: plays once (0.6s) when the modal mounts, then stays put. */
+.paywall-badge-pop {
+  animation: paywallBadgePop 0.6s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+@keyframes paywallBadgePop {
+  0% { opacity: 0; transform: scale(0.72) rotate(-4deg); }
+  58% { opacity: 1; transform: scale(1.07) rotate(1.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.paywall-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: paywallRays 0.6s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+
+@keyframes paywallRays {
+  0% { opacity: 0; transform: scale(0.35) rotate(-22deg); }
+  62% { opacity: 1; transform: scale(1.14) rotate(5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-orange-bubble,
+  .ob-rent-bubble,
+  .ob-crack,
+  .ob-impact,
+  .ob-fist-charge,
+  .ob-glow,
+  .ob-bolt,
+  .ob-rub-hands,
+  .ob-sticker,
+  .ob-burst-pulse,
+  .paywall-badge-pop,
+  .paywall-rays {
+    animation: none !important;
+  }
 }

@@ -9,7 +9,7 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'https://sayitforme-worker.sayitforme.workers.dev/api/generate';
 
 /** Hard ceiling for one generation request so a stalled network never spins forever. */
-export const REQUEST_TIMEOUT_MS = 35000;
+export const REQUEST_TIMEOUT_MS = 45000;
 
 export const USER_MESSAGES = {
   emptyInput: 'Please paste a message or upload a screenshot first.',

@@ -28,7 +28,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-up">
       <div
-        className="bg-[#FAF6EE] border-2 border-[#0F172A] w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-6 text-[#0F172A] relative shadow-[6px_6px_0px_#0F172A]"
+        className="bg-[#FAF8F5] border-2 border-[#0F172A] w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-6 text-[#0F172A] relative shadow-[6px_6px_0px_#0F172A]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
       >
 
@@ -46,6 +46,55 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* One-shot pop-comic badge: plays once for 0.6s when the modal opens */}
+        <div className="flex justify-center mb-4">
+          <div className="paywall-badge-pop inline-flex items-center gap-2.5 bg-[#FFF7ED] border-2 border-[#0F172A] rounded-[18px_14px_20px_16px] pl-2 pr-4 py-1.5 shadow-[3px_3px_0px_#0F172A]">
+            <svg viewBox="0 0 72 48" className="w-[70px] h-[46px] shrink-0 overflow-visible" aria-hidden="true">
+              <g className="paywall-rays">
+                <path
+                  d="M36 2 L41 15 L55 7 L49 20 L68 20 L53 27 L65 40 L49 34 L48 47 L36 36 L24 47 L23 34 L7 40 L19 27 L4 20 L23 20 L17 7 L31 15 Z"
+                  fill="#FDE047"
+                  stroke="#0F172A"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <g stroke="#EA580C" strokeWidth="2" strokeLinecap="round">
+                  <path d="M36 8 L36 16" />
+                  <path d="M60 15 L53 20" />
+                  <path d="M63 30 L54 28" />
+                  <path d="M11 15 L19 20" />
+                  <path d="M11 31 L20 28" />
+                </g>
+              </g>
+              {/* tiny tangled thoughts being smashed */}
+              <path
+                d="M13 27 C9 24 11 18 17 19 C20 14 28 15 29 20 C35 20 36 27 31 30 C30 35 23 36 20 32 C15 34 11 31 13 27 Z"
+                fill="#E5E7EB"
+                stroke="#0F172A"
+                strokeWidth="1.8"
+              />
+              <path d="M16 26 C18 20 24 21 24 26 C28 24 30 29 26 31 C22 34 17 31 20 28" fill="none" stroke="#0F172A" strokeWidth="1.4" strokeLinecap="round" />
+              <path d="M28 21 L33 17 L32 23 M29 31 L35 33 L32 28" fill="none" stroke="#0F172A" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              {/* orange pop fist */}
+              <g transform="rotate(-7 52 26)">
+                <path
+                  d="M47 17 C53 15 60 18 63 22 L72 22 L72 33 L62 33 C58 38 50 39 45 36 C40 33 38 29 38 25 C38 20 42 18 47 17 Z"
+                  fill="#EA580C"
+                  stroke="#0F172A"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path d="M43 22 C48 19 54 19 58 21" fill="none" stroke="#FDBA74" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M45 23 C48 24 48 27 46 28 M44 30 C47 31 49 33 48 35" fill="none" stroke="#0F172A" strokeWidth="1.4" strokeLinecap="round" />
+                <path d="M66 22 L72 22 L72 33 L66 33 Z" fill="#FACC15" stroke="#0F172A" strokeWidth="1.7" />
+              </g>
+            </svg>
+            <span className="text-[12.5px] font-extrabold tracking-[-0.015em] text-[#0F172A] whitespace-nowrap">
+              Smash the Overthinking.
+            </span>
+          </div>
         </div>
 
         {/* Hero Title */}
