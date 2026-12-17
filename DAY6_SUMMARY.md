@@ -112,8 +112,10 @@
   - `dist/assets/main-B5_sXJVP.css` 26.36 kB（gzip 5.69 kB）
   - `dist/assets/main-i9WHZNF-.js` 241.42 kB（gzip 69.95 kB）
   - `dist/privacy.html` 10.93 kB、`dist/terms.html` 11.86 kB
-- **Worker**：`tsc --noEmit` 0 报错；已 `wrangler deploy` 成功（Version ID `5080c391-8441-406b-bf18-9ce811184396`）；`GET /health` 返回 `{"status":"ok","model":"gemini-3.1-flash-lite","fallbackModel":"gemini-3.7-flash"}`。
-- **⚠️ 线上上游异常（需要人工跟进）**：
+- **Worker**：`tsc --noEmit` 0 报错；`GET /health` 返回 `{"status":"ok","model":"gemini-3.8-flash","fallbackModel":"gemini-3.6-flash"}`。
+- **模型权限修复（后续更新）**：确认该 Gemini API Key 仅有 3.8 与 3.6 系列调用权限（原 `gemini-3.1-flash-lite` / `gemini-3.7-flash` 不在权限内，导致上游 403 / 线上 502）。已通过 `GET /v1beta/models` 核对可用模型并实测图片+文本调用：主模型切换为 `gemini-3.8-flash`（3.8 系列唯一非 TTS 文本模型，图片探测约 4.1s），备用模型为 `gemini-3.6-flash`；同步更新 `worker/wrangler.toml` 与 `worker/src/index.ts` 默认值/健康检查，重新部署（Version ID `770f2270-f017-47fe-9431-94b565e31076`）后 `/health` 返回 200，线上真实英文房租谈判请求 `/api/generate` 返回 **HTTP 200**（耗时 22.87s），输出 `summary` 与 A/B/C 三条完整回复。
+  - 备注：后续连续复测时遇到上游 `503 UPSTREAM_BUSY`（耗时 6.5s）及直连 Gemini 也挂起超时，属 3.8/3.6 模型当下容量波动，非配置或权限问题；另外 3.8 Flash 单次生成 20s+，贴近前端 25s 超时阈值，若线上持续偏慢可后续评估放宽超时或换更低延迟模型。
+- **⚠️ 线上上游异常（已解决，见上方“模型权限修复”）**：
   - 本轮实测 `POST /api/generate`（文本请求与 1×1 全黑图片请求各 1 次）均返回 `HTTP 502 {"error":"Upstream AI service rejected the request.","code":"UPSTREAM_ERROR"}`。
   - 使用 `worker/.dev.vars` 中的密钥直连 Gemini 校验，Google 返回 `HTTP 403 PERMISSION_DENIED - Permission denied on the service.`，与本轮改动无关（未更换密钥、未改模型配置，Day 5 同一密钥可用）。
   - 影响：目前线上一旦真正发起生成会命中该 502；按 Day 6 新逻辑，前端会展示 `Our AI coach hit a temporary snag...`（不扣次数、可 Try Again），不会白屏或误扣额度。

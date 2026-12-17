@@ -181,8 +181,8 @@ export default {
     if (request.method === 'GET' && url.pathname === '/health') {
       return jsonResponse({
         status: 'ok',
-        model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
-        fallbackModel: env.FALLBACK_MODEL || 'gemini-3.7-flash',
+        model: env.GEMINI_MODEL || 'gemini-3.8-flash',
+        fallbackModel: env.FALLBACK_MODEL || 'gemini-3.6-flash',
       });
     }
 
@@ -283,8 +283,8 @@ export default {
         const modelCandidates = Array.from(
           new Set(
             [
-              env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
-              env.FALLBACK_MODEL || 'gemini-3.7-flash',
+              env.GEMINI_MODEL || 'gemini-3.8-flash',
+              env.FALLBACK_MODEL || 'gemini-3.6-flash',
             ].filter(Boolean)
           )
         );
