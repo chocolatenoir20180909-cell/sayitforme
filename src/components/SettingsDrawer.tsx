@@ -153,7 +153,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         </div>
 
         {/* Scrollable content */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div
+          className="flex-1 overflow-y-auto px-4 py-4 space-y-4"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+        >
           {/* Subscription */}
           <section className={`${CARD} p-4 space-y-3`}>
             <div className="flex items-center justify-between gap-2">

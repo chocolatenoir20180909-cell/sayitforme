@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#FAF6EE" />
   <title>SayItForMe — Terms of Use (EULA)</title>
   <style>
@@ -27,7 +30,7 @@
     .wrap {
       max-width: 720px;
       margin: 0 auto;
-      padding: 24px 18px 48px;
+      padding: calc(env(safe-area-inset-top) + 24px) max(18px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 48px) max(18px, env(safe-area-inset-left));
     }
     .topbar {
       display: flex;

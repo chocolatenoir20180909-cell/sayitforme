@@ -1703,7 +1703,10 @@ export default function App() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-6 z-[90] w-[92%] max-w-sm pointer-events-none">
+        <div
+          className="fixed left-1/2 -translate-x-1/2 bottom-6 z-[90] w-[92%] max-w-sm pointer-events-none"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
+        >
           <div
             key={toast.id}
             className={`animate-fade-up rounded-xl px-4 py-3 text-xs font-extrabold flex items-center gap-2 border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] ${

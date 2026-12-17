@@ -55,7 +55,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#FAF6EE] text-[#0F172A] max-w-md mx-auto flex flex-col p-6 overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 bg-[#FAF6EE] text-[#0F172A] max-w-md mx-auto flex flex-col p-6 overflow-hidden"
+      style={{
+        paddingTop: 'calc(env(safe-area-inset-top) + 16px)',
+        paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)',
+      }}
+    >
       {/* Top Header with Skip Button */}
       <div className="flex items-center justify-between pt-2 shrink-0">
         <div className="flex items-center gap-2">
