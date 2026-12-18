@@ -19,10 +19,11 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
-import type { SavedScriptItem } from '../types';
+import type { SavedScriptItem, SceneType } from '../types';
 import { SUPPORT_EMAIL } from '../config';
 
 type RestoreState = 'idle' | 'checking' | 'restored' | 'none';
+type SceneFilter = 'all' | SceneType;
 
 interface SettingsDrawerProps {
   isOpen: boolean;
@@ -51,6 +52,22 @@ const SCENE_LABEL: Record<SavedScriptItem['scene'], string> = {
   work: '💼 Work',
 };
 
+const SCENE_FILTERS: { key: SceneFilter; label: string }[] = [
+  { key: 'all', label: '✳️ All' },
+  { key: 'rent', label: '🏠 Rent' },
+  { key: 'refund', label: '💳 Refund' },
+  { key: 'marketplace', label: '🛍️ Marketplace' },
+  { key: 'work', label: '💼 Work' },
+];
+
+const SCENE_FILTER_LABEL: Record<SceneFilter, string> = {
+  all: 'All',
+  rent: 'Rent',
+  refund: 'Refund',
+  marketplace: 'Marketplace',
+  work: 'Work',
+};
+
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   isOpen,
   onClose,
@@ -67,12 +84,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 }) => {
   const [restoreState, setRestoreState] = useState<RestoreState>('idle');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sceneFilter, setSceneFilter] = useState<SceneFilter>('all');
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
       setConfirmReset(false);
       setRestoreState('idle');
+      setSceneFilter('all');
     }
   }, [isOpen]);
 
@@ -109,6 +128,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     onResetLocalData();
     setConfirmReset(false);
   };
+
+  const visibleScripts =
+    sceneFilter === 'all' ? savedScripts : savedScripts.filter((s) => s.scene === sceneFilter);
 
   return (
     <div className="fixed inset-0 z-[70] flex justify-end">
@@ -236,9 +258,39 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 Saved Scripts
               </span>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[10px] font-extrabold text-[#0F172A]">
-                {savedScripts.length}
+                {sceneFilter === 'all'
+                  ? savedScripts.length
+                  : `${visibleScripts.length}/${savedScripts.length}`}
               </span>
             </div>
+
+            {/* Compact scene filter chips, same order and wording as the Saved Scripts page */}
+            {savedScripts.length > 0 && (
+              <div
+                role="group"
+                aria-label="Filter saved scripts by scene"
+                className="flex gap-1.5 overflow-x-auto px-3 py-2.5 border-b-2 border-[#0F172A]/10 no-scrollbar"
+              >
+                {SCENE_FILTERS.map((chip) => {
+                  const active = sceneFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => setSceneFilter(chip.key)}
+                      aria-pressed={active}
+                      className={`shrink-0 inline-flex items-center px-2.5 min-h-[36px] rounded-full border-2 border-[#0F172A] text-[10px] font-extrabold transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
+                        active
+                          ? 'bg-[#FACC15] text-[#0F172A] shadow-[2px_2px_0px_#0F172A]'
+                          : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
+                      }`}
+                    >
+                      {chip.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {savedScripts.length === 0 ? (
               <div className="px-4 py-5 text-center space-y-1">
@@ -247,9 +299,22 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   Tap Save on any reply card to keep it here for next time.
                 </p>
               </div>
+            ) : visibleScripts.length === 0 ? (
+              <div className="px-4 py-5 text-center space-y-1">
+                <p className="text-xs font-extrabold text-[#0F172A]">
+                  No {SCENE_FILTER_LABEL[sceneFilter]} scripts yet
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSceneFilter('all')}
+                  className="text-[11px] font-extrabold text-[#EA580C] underline underline-offset-2 min-h-[36px] px-2"
+                >
+                  Show all {savedScripts.length} scripts
+                </button>
+              </div>
             ) : (
               <div className="max-h-[280px] overflow-y-auto divide-y-2 divide-[#0F172A]/10">
-                {savedScripts.map((item) => {
+                {visibleScripts.map((item) => {
                   const copyKey = `drawer-${item.id}`;
                   const isCopied = copiedKey === copyKey;
                   return (
@@ -261,6 +326,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white border-2 border-[#0F172A] text-[10px] font-extrabold text-[#475569]">
                           {item.strategy}
                         </span>
+                        {typeof item.savedAmount === 'number' && item.savedAmount > 0 && (
+                          <span className="ml-auto inline-flex items-center px-2 py-0.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[10px] font-extrabold text-[#065F46] shrink-0">
+                            +${item.savedAmount.toLocaleString()} saved
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs font-medium text-[#0F172A] leading-relaxed line-clamp-3 whitespace-pre-wrap">
                         {item.reply}
@@ -372,9 +442,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   <div className="text-xs text-[#9A3412] leading-relaxed">
                     <p className="font-extrabold">Reset all local data?</p>
                     <p className="font-semibold mt-1">
-                      This clears your saved scripts, Saved $ Tracker totals, and hidden reports on
-                      this device. Your free trial count will remain unchanged. This cannot be
-                      undone.
+                      This clears your saved scripts, the self-logged savings entries you added,
+                      and hidden reports on this device. Your free trial count will remain
+                      unchanged. This cannot be undone.
                     </p>
                   </div>
                 </div>
@@ -401,7 +471,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               SayItForMe v0.1.0 · Local-only storage
             </p>
             <p className="text-center text-[10px] leading-relaxed text-[#475569]">
-              For communication reference only. Not legal or financial advice.
+              For communication reference only. Not professional, medical, or financial advice.
             </p>
           </div>
         </div>

@@ -148,11 +148,12 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {/* Saved $ Tracker Pill */}
+          {/* Self-logged savings pill (opens the personal savings log) */}
           <button
             onClick={onOpenTracker}
             className="flex items-center gap-0.5 px-2 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-            title="Saved $ Tracker"
+            title="My savings log (amounts you logged yourself)"
+            aria-label={`Open your self-logged savings tracker: $${savedTotal}`}
           >
             <DollarSign className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>{savedTotal}</span>

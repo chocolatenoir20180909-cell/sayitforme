@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
-import { X, Check, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Check, Sparkles, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { triggerHaptic } from '../utils/imageCompressor';
+
+type RestoreState = 'idle' | 'checking' | 'restored' | 'none';
 
 interface PaywallModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubscribeSuccess: () => void;
+  /** Shared with SettingsDrawer via App.tsx — never grants Pro on its own. */
+  onRestorePurchases: () => Promise<'restored' | 'none'>;
   freeTriesLeft: number;
 }
 
@@ -13,9 +17,15 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   isOpen,
   onClose,
   onSubscribeSuccess,
+  onRestorePurchases,
   freeTriesLeft,
 }) => {
   const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
+  const [restoreState, setRestoreState] = useState<RestoreState>('idle');
+
+  useEffect(() => {
+    if (!isOpen) setRestoreState('idle');
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -23,6 +33,17 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
     triggerHaptic();
     onSubscribeSuccess();
     onClose();
+  };
+
+  const handleRestore = async () => {
+    if (restoreState === 'checking') return;
+    setRestoreState('checking');
+    try {
+      const result = await onRestorePurchases();
+      setRestoreState(result);
+    } catch {
+      setRestoreState('none');
+    }
   };
 
   return (
@@ -100,7 +121,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
         {/* Hero Title */}
         <div className="text-center space-y-2 mb-6">
           <h2 className="text-2xl font-extrabold text-[#0F172A] leading-tight">
-            Unlock Your <span className="amber-underline text-[#EA580C]">Negotiation</span> Superpower
+            Unlock Your Full <span className="amber-underline text-[#EA580C]">Negotiation</span> Playbook
           </h2>
           <p className="text-xs text-[#57534E]">
             {freeTriesLeft > 0
@@ -121,7 +142,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>Private screenshot analysis (processed locally, never saved)</span>
+            <span>On-device screenshot compression (never stored on a server)</span>
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
@@ -144,7 +165,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             <div className="bg-white border-2 border-[#0F172A] rounded-xl p-3 text-xs shadow-[2px_2px_0px_#0F172A] flex flex-col">
               <div className="font-extrabold text-[#0F172A] text-sm mb-1">Refunds &amp; Work</div>
               <p className="text-[#475569] leading-relaxed">
-                Turn billing disputes into refunds and set firm boundaries on overtime.
+                Push back on billing disputes and set firm boundaries on overtime.
               </p>
             </div>
           </div>
@@ -206,16 +227,49 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
         {/* Apple 3.1.1 Required Bottom Links & Terms */}
         <div className="space-y-3 text-center">
-          <div className="flex justify-center items-center gap-4 text-xs font-bold text-[#0F172A]">
-            <button onClick={handleSubscribe} className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]">
-              Restore Purchases
+          {/* Restore Purchases: dedicated callback, never the subscribe path */}
+          <div>
+            <button
+              type="button"
+              onClick={handleRestore}
+              disabled={restoreState === 'checking'}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 text-xs font-bold text-[#0F172A] underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C] disabled:opacity-60 disabled:cursor-wait"
+            >
+              {restoreState === 'checking' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>
+                {restoreState === 'checking' ? 'Checking App Store...' : 'Restore Purchases'}
+              </span>
             </button>
-            <span className="text-[#475569]">•</span>
+          </div>
+
+          {restoreState === 'restored' && (
+            <div
+              role="status"
+              className="mx-auto max-w-xs flex items-start gap-1.5 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-xl p-2 text-[10px] font-bold text-[#065F46] text-left shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" />
+              <span>Purchases restored — Pro is unlocked on this device.</span>
+            </div>
+          )}
+          {restoreState === 'none' && (
+            <div
+              role="status"
+              className="mx-auto max-w-xs flex items-start gap-1.5 bg-white border-2 border-[#0F172A] rounded-xl p-2 text-[10px] font-bold text-[#475569] text-left shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-[#9A3412]" />
+              <span>
+                No previous Pro purchase was found for this Apple ID. If you subscribed on another
+                device, sign in with the same Apple ID and try again.
+              </span>
+            </div>
+          )}
+
+          <div className="flex justify-center items-center gap-3 text-xs font-bold text-[#0F172A]">
             <a
               href="./terms.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
+              className="inline-flex items-center min-h-[40px] px-1 underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
             >
               Terms of Use
             </a>
@@ -224,7 +278,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               href="./privacy.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
+              className="inline-flex items-center min-h-[40px] px-1 underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
             >
               Privacy Policy
             </a>
@@ -234,7 +288,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             Payment will be charged to iTunes Account at confirmation of purchase. Subscription automatically renews unless auto-renew is turned off at least 24 hours before the end of the current period.
           </p>
           <p className="text-[10px] text-[#475569] leading-relaxed">
-            For communication reference only. Not legal or financial advice.
+            For communication reference only. Not professional, medical, or financial advice.
           </p>
         </div>
       </div>

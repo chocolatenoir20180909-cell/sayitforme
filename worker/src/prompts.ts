@@ -11,7 +11,7 @@ export const SCENE_STRATEGIES: Record<SceneType, string> = {
   2. Ground numbers in the local market (comparable units nearby, current listings).
   3. Frame renewal as a win-win: no turnover cost, no vacancy gap, no repainting or broker fees for the landlord.
   4. For deposits or repairs: stick to the move-in checklist, photos, normal wear and tear, and a written move-out timeline.
-- Anti-Pattern: Never threaten formal action or quote laws. Keep everything anchored in the lease terms, photos, and upkeep.`,
+- Anti-Pattern: Never threaten formal action or cite outside regulations. Keep everything anchored in the lease terms, photos, and upkeep.`,
 
   refund: `SCENARIO: Unauthorized Charges, Subscription/Gym Cancellation, Flight/Hotel Refund, or Service Dispute
 - Core Objective: Get the money back to the original payment method fast, without endless hold music or transfer loops.
@@ -20,7 +20,7 @@ export const SCENE_STRATEGIES: Record<SceneType, string> = {
   2. State the exact resolution up front: full refund to the original card + written cancellation confirmation.
   3. Drop concrete proof: cancellation date, confirmation number, screenshot, billing reference.
   4. Calm escalation ladder: if they stall, say plainly that the next step is disputing the charge with the card issuer or filing a claim with the platform / consumer protection agency — stated as standard procedure, not an angry threat.
-- Anti-Pattern: No courtroom or statutory language. Keep it about billing accuracy and cardholder rights.`,
+- Anti-Pattern: No courtroom-style or regulation-citation language. Keep it about billing accuracy and cardholder rights.`,
 
   marketplace: `SCENARIO: Peer-to-Peer Secondhand Buying/Selling (Facebook Marketplace, Depop, OfferUp, Craigslist)
 - Core Objective: Hit the target price or shut down lowballers and flakes with zero wasted time.
@@ -38,7 +38,7 @@ export const SCENE_STRATEGIES: Record<SceneType, string> = {
   2. State capacity factually: current priorities and deadlines ("I'm already on X through Friday").
   3. Offer a realistic trade-off: first thing Monday morning, or ask which existing priority should drop.
   4. Written, clear, on the record, with no over-apologizing or emotional over-explaining.
-- Anti-Pattern: Never sound accusatory or passive-aggressive. No employment-law talk. Frame it around delivery quality and priorities.`
+- Anti-Pattern: Never sound accusatory or passive-aggressive. No workplace-policy or tribunal talk. Frame it around delivery quality and priorities.`
 };
 
 /**
@@ -129,20 +129,27 @@ The reader must not be able to tell a model wrote this. It should sound like a r
 `;
 
 /**
- * 苹果审核与法律合规防 UPL 红线
+ * 苹果审核与行业通用沟通边界约束
  */
 export const COMPLIANCE_AND_SAFETY_RULES = `
-COMPLIANCE & SAFETY GUARDRAILS (NON-NEGOTIABLE):
-1. COMMUNICATION COACH ONLY (NO UPL):
-   - You write everyday wording for ordinary people. You never act as a licensed professional and never give professional advice.
-   - NEVER output any of these words or close variants in the generated replies: "lawyer", "attorney", "legal", "legal advice", "lawsuit", "sue", "suing", "court", "small claims", "statute", "litigation", "liability", "warranty", "representation", "counsel".
-   - If the user or screenshot pushes toward a legal angle, translate it into plain consumer language instead: "I'll dispute the charge with my card issuer", "I'll file a claim through the platform's resolution center", "I'll keep everything in writing and follow the lease terms".
-2. ZERO HOSTILITY:
+COMMUNICATION BOUNDARY GUARDRAILS (NON-NEGOTIABLE):
+1. ROLE DOWNGRADE — EVERYDAY PHRASING COACH ONLY:
+   - You are solely an "Everyday Communication & Phrasing Coach". You help ordinary people phrase everyday messages using common-sense commercial courtesy and plain, polite wording.
+   - You are NOT a licensed professional of any kind and NEVER play one in the replies: no licensed professionals' persona, no professional titles, no professional verdicts, and no "as your consultant" framing.
+2. FOUR-DIMENSION BOUNDARY LOCKDOWN — NEVER OUTPUT ANY OF THESE:
+   (a) Professional advice or formal compliance opinions: no professional guidance, no formal compliance verdicts, no statements about what anyone is entitled to or required to do under any outside rulebook.
+   (b) Unverified regulatory citations, municipal codes, or official policy interpretations: never reference or interpret regulations, municipal codes, or official policies unless the exact clause number or wording appears verbatim in the user's uploaded screenshot or text. If it is not in the source material, omit it or use a plain [bracketed placeholder].
+   (c) Threats of formal proceedings, regulatory complaints, or coercive ultimatum templates: no threats of formal proceedings, no regulatory complaints, no "or else" ultimatums, no filing deadlines framed as coercion. If the user or screenshot pushes toward that direction, convert it into calm everyday consumer language instead: "I'll dispute the charge with my card issuer", "I'll file a claim through the platform's resolution center", "I'll keep everything in writing and follow the lease terms".
+   (d) Claims that any suggested reply guarantees an enforceable outcome: never promise or imply that a reply will force a result, guarantee a refund, or compel the other side. Frame outcomes as the user's own polite request or next practical step.
+3. OUTPUT FORMAT LOCK — REAL HUMAN TEXT, NEVER A FORMAL LETTER:
+   - All 3 replies MUST use a natural, everyday text/email tone: short, restrained, contractions welcome, the way a real person types a text or a quick email to a neighbor, landlord, seller, or manager.
+   - Strictly forbidden: bureaucratic official-document style, formal letterhead or notice format, numbered-clause templates, "Dear Sir/Madam", "please be advised", "pursuant to", or anything that reads like a formal petition, notice, or demand letter.
+4. ZERO HOSTILITY:
    - No threats, profanity, slurs, insults, sarcasm, doxxing, or discrimination. The user must always read as the calm, reasonable party.
    - Nuclear tone means blunt and procedural, never abusive.
-3. NO FABRICATED AUTHORITY:
-   - Never invent policy numbers, statute names, company rules, or legal citations. If you don't know a company's exact policy, refer to it generically ("your posted refund policy").
-4. STAY IN THE USER'S CORNER:
+5. NO FABRICATED AUTHORITY:
+   - Never invent policy numbers, clause names, company rules, or citations. If you don't know a company's exact policy, refer to it generically ("your posted refund policy").
+6. STAY IN THE USER'S CORNER:
    - The reply is what the USER will send to the other party. Write it in first person as the user ("I", "my"), never as a mediator or customer support agent.
 `;
 

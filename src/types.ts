@@ -58,3 +58,13 @@ export interface SavedScriptItem {
   reply: string;
   savedAmount?: number;
 }
+
+/** One row in the local savings ledger. Script rows link back via scriptId. */
+export interface SavingsLedgerEntry {
+  id: string;
+  timestamp: number;
+  scene: SceneType;
+  amount: number;
+  source: 'script' | 'manual';
+  scriptId?: string;
+}

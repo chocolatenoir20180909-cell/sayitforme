@@ -24,6 +24,7 @@ import {
   Clock,
   Plus,
   RefreshCw,
+  Mail,
 } from 'lucide-react';
 
 import { Onboarding } from './components/Onboarding';
@@ -40,6 +41,7 @@ import {
   isValidReplyPayload,
 } from './services/api';
 import { generateMockResponse } from './data/mockResponses';
+import { SUPPORT_EMAIL } from './config';
 import type {
   ChatMessage,
   GenerateRequestBody,
@@ -47,6 +49,7 @@ import type {
   InlineNotice,
   ReplyOption,
   SavedScriptItem,
+  SavingsLedgerEntry,
   SceneType,
   StrategyId,
   ToneType,
@@ -61,6 +64,7 @@ const STORAGE_KEYS = {
   USER_STATE: 'sayitforme_user_state',
   SAVED_SCRIPTS: 'sayitforme_saved_scripts',
   TRACKER_STATE: 'sayitforme_tracker_state',
+  SAVINGS_LEDGER: 'sayitforme_savings_ledger',
   REPORTED: 'sayitforme_reported_keys',
 } as const;
 
@@ -146,6 +150,7 @@ interface ReportTarget {
   optionId: StrategyId;
   strategy: string;
   reply: string;
+  scene: SceneType;
 }
 
 interface ToastState {
@@ -158,6 +163,7 @@ interface InitialState {
   user: UserState;
   savedScripts: SavedScriptItem[];
   tracker: TrackerState;
+  ledger: SavingsLedgerEntry[];
   reportedKeys: string[];
 }
 
@@ -247,11 +253,31 @@ function getInitialState(): InitialState {
 
       const tracker: TrackerState = { totalSaved, negotiations };
 
+      const rawLedger = readJSON<SavingsLedgerEntry[]>(STORAGE_KEYS.SAVINGS_LEDGER, []);
+      const ledger: SavingsLedgerEntry[] = (Array.isArray(rawLedger) ? rawLedger : [])
+        .filter(
+          (e): e is SavingsLedgerEntry =>
+            !!e &&
+            typeof e.id === 'string' &&
+            typeof e.amount === 'number' &&
+            e.amount > 0 &&
+            typeof e.timestamp === 'number' &&
+            isScene(e.scene)
+        )
+        .map((e) => ({
+          id: e.id,
+          timestamp: e.timestamp,
+          scene: e.scene,
+          amount: e.amount,
+          source: e.source === 'manual' ? ('manual' as const) : ('script' as const),
+          ...(typeof e.scriptId === 'string' ? { scriptId: e.scriptId } : {}),
+        }));
+
       const reportedKeys = Array.isArray(rawReported)
         ? rawReported.filter((k): k is string => typeof k === 'string')
         : [];
 
-      cachedInitialState = { user, savedScripts, tracker, reportedKeys };
+      cachedInitialState = { user, savedScripts, tracker, ledger, reportedKeys };
       return cachedInitialState;
     }
 
@@ -259,20 +285,23 @@ function getInitialState(): InitialState {
     const savedScripts: SavedScriptItem[] = [];
     const user: UserState = { ...DEFAULT_USER };
     const tracker: TrackerState = { totalSaved: 0, negotiations: 0 };
+    const ledger: SavingsLedgerEntry[] = [];
 
     safeSet(STORAGE_KEYS.INIT, '1');
     safeSet(STORAGE_KEYS.USER_STATE, JSON.stringify(user));
     safeSet(STORAGE_KEYS.SAVED_SCRIPTS, JSON.stringify(savedScripts));
     safeSet(STORAGE_KEYS.TRACKER_STATE, JSON.stringify(tracker));
+    safeSet(STORAGE_KEYS.SAVINGS_LEDGER, JSON.stringify(ledger));
     safeSet(STORAGE_KEYS.REPORTED, JSON.stringify([]));
 
-    cachedInitialState = { user, savedScripts, tracker, reportedKeys: [] };
+    cachedInitialState = { user, savedScripts, tracker, ledger, reportedKeys: [] };
     return cachedInitialState;
   } catch {
     cachedInitialState = {
       user: { ...DEFAULT_USER },
       savedScripts: [],
       tracker: { totalSaved: 0, negotiations: 0 },
+      ledger: [],
       reportedKeys: [],
     };
     return cachedInitialState;
@@ -339,7 +368,7 @@ function truncate(text: string, max: number): string {
 
 const Disclaimer: FC<{ className?: string }> = ({ className = '' }) => (
   <p className={`text-center text-[10px] leading-relaxed text-[#475569] ${className}`}>
-    For communication reference only. Not legal or financial advice.
+    For communication reference only. Not professional, medical, or financial advice.
   </p>
 );
 
@@ -350,13 +379,37 @@ const ReportModal: FC<{
 }> = ({ target, onClose, onSubmit }) => {
   const [reason, setReason] = useState<string>('');
   const [note, setNote] = useState<string>('');
+  const [emailOpened, setEmailOpened] = useState<boolean>(false);
   const canSubmit = reason.trim().length > 0;
+
+  // Support email carries ONLY the scene and the selected reason.
+  // Never include the screenshot, the original message, the generated reply, or the note field.
+  const sceneLabel = SCENE_META[target.scene].label;
+  const mailtoHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+    `SayItForMe content report - ${sceneLabel}`
+  )}&body=${encodeURIComponent(
+    [
+      'Hello SayItForMe Support,',
+      '',
+      'I am reporting an AI-generated reply.',
+      `Scene: ${sceneLabel}`,
+      `Reason: ${reason}`,
+      '',
+      'This report email was opened from the in-app Report dialog and contains only the scene and reason above. No screenshot, original message, or generated reply text is attached.',
+    ].join('\n')
+  )}`;
 
   const handleSubmit = () => {
     if (!canSubmit) return;
     triggerHaptic();
     const finalReason = note.trim() ? `${reason}: ${note.trim()}` : reason;
     onSubmit(finalReason);
+  };
+
+  const handleEmailSupport = () => {
+    if (!canSubmit) return;
+    setEmailOpened(true);
+    window.location.href = mailtoHref;
   };
 
   return (
@@ -418,6 +471,28 @@ const ReportModal: FC<{
           className={`w-full rounded-xl p-3 text-sm resize-none ${INPUT}`}
         />
 
+        {/* Second layer: email support with ONLY the scene and reason */}
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={handleEmailSupport}
+            disabled={!canSubmit}
+            className={`w-full min-h-[46px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 border-2 border-[#0F172A] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
+              canSubmit
+                ? 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
+                : 'bg-[#E5E0D5] text-[#64748B] border-[#0F172A]/30 cursor-not-allowed'
+            }`}
+          >
+            <Mail className="w-4 h-4" />
+            <span>Email Support to Report</span>
+          </button>
+          <p className="text-[10px] font-semibold text-[#475569] leading-relaxed text-center">
+            {emailOpened
+              ? 'Email draft opened in your mail app.'
+              : 'Pick a reason first. Your email will include only the scene and the reason — never your screenshot, original message, or generated reply.'}
+          </p>
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={onClose}
@@ -454,6 +529,7 @@ export default function App() {
   const [user, setUser] = useState<UserState>(initial.user);
   const [savedScripts, setSavedScripts] = useState<SavedScriptItem[]>(initial.savedScripts);
   const [tracker, setTracker] = useState<TrackerState>(initial.tracker);
+  const [ledger, setLedger] = useState<SavingsLedgerEntry[]>(initial.ledger);
   const [reportedKeys, setReportedKeys] = useState<string[]>(initial.reportedKeys);
 
   useEffect(() => {
@@ -467,6 +543,10 @@ export default function App() {
   useEffect(() => {
     safeSet(STORAGE_KEYS.TRACKER_STATE, JSON.stringify(tracker));
   }, [tracker]);
+
+  useEffect(() => {
+    safeSet(STORAGE_KEYS.SAVINGS_LEDGER, JSON.stringify(ledger));
+  }, [ledger]);
 
   useEffect(() => {
     safeSet(STORAGE_KEYS.REPORTED, JSON.stringify(reportedKeys));
@@ -534,6 +614,22 @@ export default function App() {
     if (savedFilter === 'all') return savedScripts;
     return savedScripts.filter((item) => item.scene === savedFilter);
   }, [savedScripts, savedFilter]);
+
+  // Top & bottom totals on the Saved Scripts page follow the active scene filter.
+  const savedViewTotals = useMemo(() => {
+    const isFiltered = savedFilter !== 'all';
+    const loggedScripts = filteredScripts.filter(
+      (s) => typeof s.savedAmount === 'number' && s.savedAmount > 0
+    );
+    const subtotal = loggedScripts.reduce((sum, s) => sum + (s.savedAmount ?? 0), 0);
+    return {
+      isFiltered,
+      label: isFiltered ? SCENE_META[savedFilter as SceneType].label : 'Self-Logged Savings',
+      amount: isFiltered ? subtotal : tracker.totalSaved,
+      wins: isFiltered ? loggedScripts.length : tracker.negotiations,
+      scriptCount: filteredScripts.length,
+    };
+  }, [filteredScripts, savedFilter, tracker.totalSaved, tracker.negotiations]);
 
   const currentRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
   const displayScene = currentRound?.scene ?? scene;
@@ -864,6 +960,24 @@ export default function App() {
     setSavedScripts((prev) =>
       prev.map((s) => (s.id === key ? { ...s, savedAmount: amount } : s))
     );
+    // Keep the savings ledger in sync: one row per saved script, updated in place.
+    setLedger((prev) => {
+      const existingEntry = prev.find((e) => e.scriptId === key);
+      if (existingEntry) {
+        return prev.map((e) =>
+          e.scriptId === key ? { ...e, amount, timestamp: Date.now() } : e
+        );
+      }
+      const entry: SavingsLedgerEntry = {
+        id: `lg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: Date.now(),
+        scene: existing.scene,
+        amount,
+        source: 'script',
+        scriptId: key,
+      };
+      return [entry, ...prev];
+    });
     setTracker((prev) => ({
       ...prev,
       totalSaved: Math.max(0, prev.totalSaved + delta),
@@ -871,22 +985,49 @@ export default function App() {
     setActiveReceiptKey(null);
     setCustomAmount('');
     triggerHaptic();
-    showToast(`Logged $${amount} to your Saved $ Tracker.`, 'success');
+    showToast(`Logged $${amount} to your savings log.`, 'success');
   };
 
-  const handleAddManualAmount = (amount: number) => {
+  const handleAddManualAmount = (amount: number, entryScene: SceneType) => {
     if (!Number.isFinite(amount) || amount <= 0) return;
     setTracker((prev) => ({
       totalSaved: prev.totalSaved + amount,
       negotiations: prev.negotiations + 1,
     }));
+    setLedger((prev) => [
+      {
+        id: `lg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: Date.now(),
+        scene: isScene(entryScene) ? entryScene : scene,
+        amount,
+        source: 'manual',
+      },
+      ...prev,
+    ]);
     showToast(`Logged $${amount} saved.`, 'success');
+  };
+
+  const handleDeleteLedgerEntry = (entry: SavingsLedgerEntry) => {
+    setLedger((prev) => prev.filter((e) => e.id !== entry.id));
+    setTracker((prev) => ({
+      totalSaved: Math.max(0, prev.totalSaved - entry.amount),
+      negotiations:
+        entry.source === 'manual' ? Math.max(0, prev.negotiations - 1) : prev.negotiations,
+    }));
+    if (entry.source === 'script' && entry.scriptId) {
+      const linkedId = entry.scriptId;
+      setSavedScripts((prev) =>
+        prev.map((s) => (s.id === linkedId ? { ...s, savedAmount: undefined } : s))
+      );
+    }
+    showToast(`Removed $${entry.amount.toLocaleString()} from your ledger.`, 'info');
   };
 
   const handleResetTracker = () => {
     setTracker({ totalSaved: 0, negotiations: 0 });
+    setLedger([]);
     setSavedScripts((prev) => prev.map((s) => ({ ...s, savedAmount: undefined })));
-    showToast('Saved $ Tracker reset.', 'info');
+    showToast('Savings log reset.', 'info');
   };
 
   const handleReportSubmit = (reason: string) => {
@@ -897,7 +1038,7 @@ export default function App() {
     if (activeReceiptKey === reportTarget.key) setActiveReceiptKey(null);
     console.info('[SayItForMe] Local content report:', reportTarget.key, reason);
     setReportTarget(null);
-    showToast('Thanks for the report. That reply has been hidden.', 'success');
+    showToast('Content hidden and flagged for review.', 'success');
   };
 
   const handleDeleteSaved = (id: string) => {
@@ -917,6 +1058,7 @@ export default function App() {
   const handleResetLocalData = () => {
     setSavedScripts([]);
     setTracker({ totalSaved: 0, negotiations: 0 });
+    setLedger([]);
     setReportedKeys([]);
     setActiveReceiptKey(null);
     setGenerateNotice(null);
@@ -1015,9 +1157,6 @@ export default function App() {
       );
     }
 
-    const visibleOptions = currentRound.options.filter(
-      (o) => !isReported(currentRound.id, o.id)
-    );
     const earlierRounds = rounds.slice(0, -1);
     const attemptsLeft = user.freeTriesLeft;
 
@@ -1047,7 +1186,8 @@ export default function App() {
           <button
             onClick={() => setTrackerOpen(true)}
             className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
-            title="Open Saved $ Tracker"
+            title="Open your self-logged savings"
+            aria-label="Open your self-logged savings tracker"
           >
             <DollarSign className="w-3.5 h-3.5 stroke-[2.5]" />
             <span>{tracker.totalSaved}</span>
@@ -1057,7 +1197,7 @@ export default function App() {
         {/* Privacy strip: wraps cleanly on narrow phones, never truncates */}
         <div className="flex items-center justify-center gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-2xl py-2 px-3 text-[11px] font-semibold text-[#065F46] text-center shadow-[2px_2px_0px_#0F172A]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#065F46] shrink-0" />
-          <span className="leading-snug">Processed on-device • Never stored in the cloud</span>
+          <span className="leading-snug">Compressed on-device • Never stored in the cloud</span>
         </div>
 
         {/* Coach summary */}
@@ -1075,7 +1215,7 @@ export default function App() {
             <p className="text-sm font-medium text-[#0F172A] leading-relaxed">{currentRound.summary}</p>
             {currentRound.hadImage && (
               <p className="text-[10px] font-semibold text-[#475569] inline-flex items-center gap-1">
-                <ImageIcon className="w-3 h-3" /> Screenshot read on-device for this round only
+                <ImageIcon className="w-3 h-3" /> Screenshot compressed on-device, used for this round only
               </p>
             )}
           </div>
@@ -1088,7 +1228,6 @@ export default function App() {
               Negotiation Thread
             </div>
             {earlierRounds.map((r) => {
-              const roundOptions = r.options.filter((o) => !isReported(r.id, o.id));
               return (
                 <details key={r.id} className={`${CARD_SM} p-3 text-xs group`}>
                   <summary className="cursor-pointer list-none flex items-center justify-between gap-2 min-h-[32px]">
@@ -1101,14 +1240,26 @@ export default function App() {
                     <p>
                       <span className="font-extrabold text-[#0F172A]">Coach:</span> {r.summary}
                     </p>
-                    {roundOptions.map((o) => (
-                      <p key={o.id}>
-                        <span className={`inline-block px-1.5 py-0.5 rounded-md text-[10px] font-extrabold mr-1 ${LETTER_BADGE[o.id]}`}>
-                          {o.id}
-                        </span>
-                        <span className="font-extrabold text-[#0F172A]">{o.strategy}:</span> {o.reply}
-                      </p>
-                    ))}
+                    {r.options.map((o) => {
+                      const hidden = isReported(r.id, o.id);
+                      return (
+                        <p key={o.id} className={hidden ? 'flex items-start gap-1.5' : undefined}>
+                          <span className={`inline-block px-1.5 py-0.5 rounded-md text-[10px] font-extrabold mr-1 ${LETTER_BADGE[o.id]}`}>
+                            {o.id}
+                          </span>
+                          {hidden ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-[#9A3412]">
+                              <Flag className="w-3 h-3 shrink-0" />
+                              Content hidden and flagged for review
+                            </span>
+                          ) : (
+                            <>
+                              <span className="font-extrabold text-[#0F172A]">{o.strategy}:</span> {o.reply}
+                            </>
+                          )}
+                        </p>
+                      );
+                    })}
                   </div>
                 </details>
               );
@@ -1116,20 +1267,31 @@ export default function App() {
           </div>
         )}
 
-        {/* Reply cards */}
-        {visibleOptions.length === 0 ? (
-          <div className={`${CARD} p-5 text-center space-y-2`}>
-            <Flag className="w-5 h-5 text-[#9A3412] mx-auto" />
-            <p className="text-sm font-extrabold text-[#0F172A]">All replies for this round were hidden.</p>
-            <p className="text-xs font-medium text-[#475569]">
-              You can still counter their next message below or start a new prompt.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {visibleOptions.map((option) => {
-              const key = `${currentRound.id}-${option.id}`;
-              const savedItem = savedScripts.find((s) => s.id === key);
+        {/* Reply cards — reported options collapse in place with a clear notice */}
+        <div className="space-y-3">
+          {currentRound.options.map((option) => {
+            const key = `${currentRound.id}-${option.id}`;
+            if (isReported(currentRound.id, option.id)) {
+              return (
+                <div key={key} className={`${CARD} p-4 flex items-start gap-2.5 animate-fade-up`}>
+                  <div className="w-8 h-8 rounded-xl bg-[#FFEDD5] border-2 border-[#0F172A] flex items-center justify-center text-[#9A3412] shrink-0 shadow-[2px_2px_0px_#0F172A]">
+                    <Flag className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
+                      Option {option.id} · {option.strategy}
+                    </div>
+                    <p className="text-sm font-extrabold text-[#0F172A] mt-0.5">
+                      Content hidden and flagged for review
+                    </p>
+                    <p className="text-[11px] font-medium text-[#475569] leading-relaxed mt-0.5">
+                      This reply is collapsed on this device. Start a new response if you want fresh options.
+                    </p>
+                  </div>
+                </div>
+              );
+            }
+            const savedItem = savedScripts.find((s) => s.id === key);
               const isSaved = !!savedItem;
               const isRecommended = option.id === 'B';
               const isReceiptOpen = activeReceiptKey === key;
@@ -1210,6 +1372,7 @@ export default function App() {
                           optionId: option.id,
                           strategy: option.strategy,
                           reply: option.reply,
+                          scene: currentRound.scene,
                         })
                       }
                       className="min-h-[44px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 bg-white border-2 border-[#0F172A] text-[#475569] shadow-[2px_2px_0px_#0F172A] hover:text-[#9A3412] hover:bg-[#FFEDD5] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
@@ -1272,7 +1435,7 @@ export default function App() {
 
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] font-medium text-[#475569]">
-                          Optional — adds to your local Saved $ Tracker.
+                          Optional — adds to your local savings log.
                         </span>
                         <button
                           onClick={() => {
@@ -1288,9 +1451,8 @@ export default function App() {
                   )}
                 </div>
               );
-            })}
-          </div>
-        )}
+          })}
+        </div>
 
         {/* Follow-up section */}
         {!followUpOpen ? (
@@ -1488,19 +1650,30 @@ export default function App() {
         </span>
       </div>
 
-      {/* Summary banner */}
+      {/* Summary banner — follows the active scene filter; All shows the global total */}
       <div className={`${CARD} p-4 flex items-center justify-between gap-3`}>
-        <div>
+        <div className="min-w-0">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
-            Total Saved · {tracker.negotiations} logged {tracker.negotiations === 1 ? 'win' : 'wins'}
+            {savedViewTotals.isFiltered ? `${savedViewTotals.label} Subtotal` : 'Self-Logged Savings'} ·{' '}
+            {savedViewTotals.wins} you logged
           </div>
           <div className="text-2xl font-extrabold text-[#065F46] mt-0.5">
-            ${tracker.totalSaved.toLocaleString()}
+            ${savedViewTotals.amount.toLocaleString()}
+          </div>
+          {savedViewTotals.isFiltered && (
+            <div className="text-[10px] font-semibold text-[#475569] mt-1 leading-relaxed">
+              {savedViewTotals.scriptCount} saved{' '}
+              {savedViewTotals.scriptCount === 1 ? 'script' : 'scripts'} in{' '}
+              {savedViewTotals.label} · All scenes: ${tracker.totalSaved.toLocaleString()}
+            </div>
+          )}
+          <div className="text-[10px] font-semibold text-[#57534E] mt-1 leading-relaxed">
+            Amounts you entered yourself · personal record, not verified savings
           </div>
         </div>
         <button
           onClick={() => setView('workbench')}
-          className={`min-h-[44px] px-3.5 rounded-xl bg-white border-2 border-[#0F172A] text-xs font-extrabold text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] ${PRESS}`}
+          className={`min-h-[44px] px-3.5 rounded-xl bg-white border-2 border-[#0F172A] text-xs font-extrabold text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] shrink-0 ${PRESS}`}
         >
           Draft new reply
         </button>
@@ -1626,10 +1799,24 @@ export default function App() {
         </div>
       )}
 
-      <div className="text-center text-[11px] font-semibold text-[#475569] pt-1">
-        Total Saved across {savedScripts.length} saved{' '}
-        {savedScripts.length === 1 ? 'script' : 'scripts'}:{' '}
-        <span className="text-[#065F46] font-extrabold">${tracker.totalSaved.toLocaleString()}</span>
+      <div className="text-center text-[11px] font-semibold text-[#475569] pt-1 leading-relaxed">
+        {savedViewTotals.isFiltered ? (
+          <>
+            {savedViewTotals.label} subtotal across {savedViewTotals.scriptCount} saved{' '}
+            {savedViewTotals.scriptCount === 1 ? 'script' : 'scripts'}:{' '}
+            <span className="text-[#065F46] font-extrabold">
+              ${savedViewTotals.amount.toLocaleString()}
+            </span>
+          </>
+        ) : (
+          <>
+            Self-logged savings across {savedScripts.length} saved{' '}
+            {savedScripts.length === 1 ? 'script' : 'scripts'}:{' '}
+            <span className="text-[#065F46] font-extrabold">
+              ${tracker.totalSaved.toLocaleString()}
+            </span>
+          </>
+        )}
       </div>
 
       <Disclaimer className="pt-1" />
@@ -1661,6 +1848,7 @@ export default function App() {
         isOpen={paywallOpen}
         onClose={handlePaywallClose}
         onSubscribeSuccess={handleSubscribeSuccess}
+        onRestorePurchases={handleRestorePurchases}
         freeTriesLeft={user.freeTriesLeft}
       />
 
@@ -1669,7 +1857,10 @@ export default function App() {
         isOpen={trackerOpen}
         onClose={() => setTrackerOpen(false)}
         savedTotal={tracker.totalSaved}
+        defaultScene={scene}
+        ledger={ledger}
         onAddAmount={handleAddManualAmount}
+        onDeleteEntry={handleDeleteLedgerEntry}
         onResetTracker={handleResetTracker}
       />
 
