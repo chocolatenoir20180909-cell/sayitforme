@@ -211,22 +211,33 @@ await test('valid image still compresses to a JPEG data URL (happy path)', async
     }
   }
   let drawn = null;
+  let drawnCanvas = null;
   Object.defineProperty(globalThis, 'FileReader', { configurable: true, writable: true, value: FakeFileReader });
   Object.defineProperty(globalThis, 'Image', { configurable: true, writable: true, value: GoodImage });
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
     writable: true,
     value: {
-      createElement: () => ({
-        width: 0,
-        height: 0,
-        getContext: () => ({
-          drawImage: (...args) => {
-            drawn = args;
+      createElement: () => {
+        const canvas = {
+          width: 0,
+          height: 0,
+          exportType: null,
+          exportQuality: null,
+          getContext: () => ({
+            drawImage: (...args) => {
+              drawn = args;
+            },
+          }),
+          toDataURL: (type, quality) => {
+            drawnCanvas = canvas;
+            canvas.exportType = type;
+            canvas.exportQuality = quality;
+            return 'data:image/jpeg;base64,' + 'A'.repeat(80);
           },
-        }),
-        toDataURL: () => 'data:image/jpeg;base64,' + 'A'.repeat(80),
-      }),
+        };
+        return canvas;
+      },
     },
   });
 
@@ -235,6 +246,12 @@ await test('valid image still compresses to a JPEG data URL (happy path)', async
     const dataUrl = await img.compressImage(good);
     assert.ok(dataUrl.startsWith('data:image/jpeg'));
     assert.ok(drawn, 'image should be drawn on the canvas');
+    assert.equal(img.MAX_IMAGE_DIMENSION, 800);
+    assert.equal(img.JPEG_EXPORT_QUALITY, 0.72);
+    assert.equal(drawnCanvas.width, 800);
+    assert.equal(drawnCanvas.height, 400);
+    assert.equal(drawnCanvas.exportType, 'image/jpeg');
+    assert.equal(drawnCanvas.exportQuality, 0.72);
   } finally {
     if (hadReader) Object.defineProperty(globalThis, 'FileReader', hadReader);
     else delete globalThis.FileReader;
@@ -272,11 +289,11 @@ await test('TypeError: Failed to fetch maps to the no-internet message', async (
   restoreFetch();
 });
 
-/* ---------------- 4. 35s timeout ---------------- */
+/* ---------------- 4. 45s timeout ---------------- */
 
-await test('request aborts at exactly 35,000 ms and shows the timeout message', async () => {
-  assert.equal(api.REQUEST_TIMEOUT_MS, 35000);
-  assert.equal(api.REQUEST_TIMEOUT_MS, 35 * 1000);
+await test('request aborts at exactly 45,000 ms and shows the timeout message', async () => {
+  assert.equal(api.REQUEST_TIMEOUT_MS, 45000);
+  assert.equal(api.REQUEST_TIMEOUT_MS, 45 * 1000);
 
   online = true;
   const observedDelays = [];
@@ -296,7 +313,7 @@ await test('request aborts at exactly 35,000 ms and shows the timeout message', 
 
   try {
     await expectApiError(api.generateResponse(TEXT_PAYLOAD), 'timeout', api.USER_MESSAGES.timeout);
-    assert.deepEqual(observedDelays, [35000]);
+    assert.deepEqual(observedDelays, [45000]);
   } finally {
     globalThis.setTimeout = originalSetTimeout;
     restoreFetch();

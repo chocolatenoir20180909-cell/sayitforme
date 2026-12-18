@@ -33,7 +33,7 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-up">
-      <div className="bg-[#FAF6EE] border-2 border-[#0F172A] w-full max-w-sm rounded-2xl p-6 text-[#0F172A] relative shadow-[5px_5px_0px_#0F172A] space-y-5">
+      <div className="bg-[#FAF8F5] border-2 border-[#0F172A] w-full max-w-sm rounded-2xl p-6 text-[#0F172A] relative shadow-[5px_5px_0px_#0F172A] space-y-5">
 
         {/* Header */}
         <div className="flex justify-between items-center">

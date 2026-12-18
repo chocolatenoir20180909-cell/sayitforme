@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#FAF6EE" />
+    <meta name="theme-color" content="#FAF8F5" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -13,9 +13,81 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      html, body {
+        background-color: #FAF8F5;
+        margin: 0;
+      }
+      #root {
+        min-height: 100vh;
+        min-height: 100dvh;
+        background-color: #FAF8F5;
+      }
+      .sifm-splash {
+        min-height: 100vh;
+        min-height: 100dvh;
+        width: 100%;
+        background-color: #FAF8F5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+        color: #0F172A;
+      }
+      .sifm-splash-inner {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+        animation: sifm-breathe 1.6s ease-in-out infinite;
+        will-change: transform, opacity;
+      }
+      .sifm-splash-mark {
+        width: 64px;
+        height: 64px;
+        display: block;
+        filter: drop-shadow(3px 3px 0px #0F172A);
+      }
+      .sifm-splash-word {
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        color: #0F172A;
+      }
+      @keyframes sifm-breathe {
+        0%, 100% {
+          transform: scale(1);
+          opacity: 0.9;
+        }
+        50% {
+          transform: scale(1.06);
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sifm-splash-inner {
+          animation: none;
+          opacity: 1;
+        }
+      }
+    </style>
   </head>
-  <body class="bg-[#FAF6EE] text-[#0F172A] antialiased selection:bg-[#EA580C] selection:text-white min-h-screen overflow-x-hidden">
-    <div id="root"></div>
+  <body style="background-color: #FAF8F5; margin: 0;" class="bg-[#FAF8F5] text-[#0F172A] antialiased selection:bg-[#EA580C] selection:text-white min-h-screen overflow-x-hidden">
+    <div id="root">
+      <div class="sifm-splash" role="status" aria-label="SayItForMe is loading">
+        <div class="sifm-splash-inner">
+          <svg class="sifm-splash-mark" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M12 12H52C56.4183 12 60 15.5817 60 20V40C60 44.4183 56.4183 48 52 48H30L18 58V48H12C7.58172 48 4 44.4183 4 40V20C4 15.5817 7.58172 12 12 12Z" fill="#EA580C" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+            <circle cx="21" cy="30" r="3.4" fill="#FAF8F5"/>
+            <circle cx="32" cy="30" r="3.4" fill="#FAF8F5"/>
+            <circle cx="43" cy="30" r="3.4" fill="#FAF8F5"/>
+          </svg>
+          <div class="sifm-splash-word">SayItForMe</div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

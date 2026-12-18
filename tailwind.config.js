@@ -7,7 +7,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        cream: '#FAF6EE',
+        // Single source of truth for the warm oat paper background (#FAF8F5),
+        // mirrored as --paper in src/index.css and the static splash in index.html.
+        paper: '#FAF8F5',
         ink: '#0F172A',
         muted: '#475569',
         mustard: '#FACC15',
