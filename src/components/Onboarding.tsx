@@ -57,7 +57,7 @@ const WinChatSticker: React.FC = () => (
 );
 
 /* Full-width comic art with no frame or shadow. The PNG paper tone is
-   calibrated to the page background (#FAF8F5), so the art melts straight
+   calibrated to the page background (#F4F1EA), so the art melts straight
    into the warm page. */
 const ComicArt: React.FC<{ src: string; alt: string }> = ({ src, alt }) => (
   <img
@@ -105,7 +105,7 @@ const Page1Scene: React.FC = () => (
       </div>
     </div>
 
-    {/* Full-width illustration, no frame / shadow, blending into #FAF8F5 */}
+    {/* Full-width illustration, no frame / shadow, blending into #F4F1EA */}
     <ComicArt
       src="/onboarding-page1.png"
       alt="A grinning landlord in dollar-sign sunglasses points a finger while you, in orange glasses, clench your fists and grit your teeth."
@@ -202,7 +202,7 @@ const Page2Scene: React.FC = () => (
       </div>
     </div>
 
-    {/* Full-width illustration, no frame / shadow, blending into #FAF8F5 */}
+    {/* Full-width illustration, no frame / shadow, blending into #F4F1EA */}
     <ComicArt
       src="/onboarding-page2.png"
       alt="You yell with a burst of orange lightning, knocking a terrified money-grabbing landlord backwards."

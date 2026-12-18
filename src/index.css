@@ -4,9 +4,10 @@
 
 @layer base {
   :root {
-    /* Canonical page paper background — must match Tailwind `paper` token,
-       the static splash in index.html, and both onboarding PNG paper fields. */
-    --paper: #FAF8F5;
+    /* Canonical oat-paper page background (#F4F1EA) — must match Tailwind
+       `paper` token, the static splash in index.html, privacy/terms pages,
+       and both onboarding PNG paper fields. */
+    --paper: #F4F1EA;
   }
 
   html,
