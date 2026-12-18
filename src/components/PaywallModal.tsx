@@ -102,7 +102,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           <h2 className="text-2xl font-extrabold text-[#0F172A] leading-tight">
             Unlock Your <span className="amber-underline text-[#EA580C]">Negotiation</span> Superpower
           </h2>
-          <p className="text-xs text-[#475569]">
+          <p className="text-xs text-[#57534E]">
             {freeTriesLeft > 0
               ? `You have ${freeTriesLeft} complimentary generation${freeTriesLeft === 1 ? '' : 's'} left — or unlock unlimited access with a 3-day free trial.`
               : 'You have 0 complimentary generations left — or unlock unlimited access with a 3-day free trial.'}

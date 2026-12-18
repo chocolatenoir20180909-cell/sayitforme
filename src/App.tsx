@@ -1642,7 +1642,7 @@ export default function App() {
 
   return (
     <>
-      <div className="min-h-screen w-full bg-[#FAF8F5] flex justify-center">
+      <div className="min-h-screen w-full bg-paper flex justify-center">
         <div
           className="w-full max-w-md min-h-screen flex flex-col px-4 sm:px-5"
           style={{
