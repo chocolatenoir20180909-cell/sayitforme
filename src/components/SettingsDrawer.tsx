@@ -471,7 +471,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               SayItForMe v0.1.0 · Local-only storage
             </p>
             <p className="text-center text-[10px] leading-relaxed text-[#475569]">
-              For communication reference only. Not professional, medical, or financial advice.
+              For communication reference only. Not professional, medical, or financial advice. Use
+              suggested replies truthfully and based on accurate facts.
             </p>
           </div>
         </div>

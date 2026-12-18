@@ -285,10 +285,16 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
 
           <p className="text-[10px] text-[#475569] leading-relaxed max-w-xs mx-auto">
-            Payment will be charged to iTunes Account at confirmation of purchase. Subscription automatically renews unless auto-renew is turned off at least 24 hours before the end of the current period.
+            Payment will be charged to your Apple ID account at confirmation of purchase.
+            Subscription automatically renews unless auto-renew is turned off at least 24 hours
+            before the end of the current period. Your account will be charged for renewal within
+            24 hours prior to the end of the current period. Auto-renew can be managed or turned
+            off anytime in your App Store account settings after purchase. Any unused portion of a
+            free trial is forfeited when you purchase a subscription.
           </p>
           <p className="text-[10px] text-[#475569] leading-relaxed">
-            For communication reference only. Not professional, medical, or financial advice.
+            For communication reference only. Not professional, medical, or financial advice. Use
+            suggested replies truthfully and based on accurate facts.
           </p>
         </div>
       </div>
