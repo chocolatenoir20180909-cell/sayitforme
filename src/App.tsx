@@ -368,8 +368,9 @@ function truncate(text: string, max: number): string {
 
 const Disclaimer: FC<{ className?: string }> = ({ className = '' }) => (
   <p className={`text-center text-[10px] leading-relaxed text-[#475569] ${className}`}>
-    For communication reference only. Not professional, medical, or financial advice. Use
-    suggested replies truthfully and based on accurate facts.
+    For communication reference only—not professional, medical, or financial advice. AI outputs
+    may contain errors; verify details before sending. Outcomes are not guaranteed. Use
+    truthfully.
   </p>
 );
 

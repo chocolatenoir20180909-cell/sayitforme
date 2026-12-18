@@ -293,8 +293,9 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             free trial is forfeited when you purchase a subscription.
           </p>
           <p className="text-[10px] text-[#475569] leading-relaxed">
-            For communication reference only. Not professional, medical, or financial advice. Use
-            suggested replies truthfully and based on accurate facts.
+            For communication reference only—not professional, medical, or financial advice. AI
+            outputs may contain errors; verify details before sending. Outcomes are not guaranteed.
+            Use truthfully.
           </p>
         </div>
       </div>
