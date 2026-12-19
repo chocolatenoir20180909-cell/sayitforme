@@ -21,8 +21,9 @@ import {
 } from 'lucide-react';
 import type { SavedScriptItem, SceneType } from '../types';
 import { SUPPORT_EMAIL } from '../config';
+import type { RestoreStatus } from '../services/purchases';
 
-type RestoreState = 'idle' | 'checking' | 'restored' | 'none';
+type RestoreState = 'idle' | 'checking' | RestoreStatus;
 type SceneFilter = 'all' | SceneType;
 
 interface SettingsDrawerProps {
@@ -35,8 +36,8 @@ interface SettingsDrawerProps {
   onCopy: (text: string, key: string) => Promise<boolean>;
   onDeleteSaved: (id: string) => void;
   onOpenPaywall: () => void;
-  /** Returns 'restored' when Pro is active after the check, otherwise 'none'. */
-  onRestorePurchases: () => Promise<'restored' | 'none'>;
+  /** Returns 'restored' when Pro is active after the check, 'none' when nothing was found, 'error' on failure. */
+  onRestorePurchases: () => Promise<RestoreStatus>;
   onResetLocalData: () => void;
   onReplayOnboarding: () => void;
 }
@@ -120,7 +121,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       const result = await onRestorePurchases();
       setRestoreState(result);
     } catch {
-      setRestoreState('none');
+      setRestoreState('error');
     }
   };
 
@@ -233,7 +234,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 className="flex items-start gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-xl p-2.5 text-[11px] font-bold text-[#065F46] shadow-[2px_2px_0px_#0F172A] animate-fade-up"
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>Purchases restored — Pro is unlocked on this device.</span>
+                <span>Pro access restored!</span>
               </div>
             )}
             {restoreState === 'none' && (
@@ -243,9 +244,20 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               >
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#9A3412]" />
                 <span>
-                  No previous Pro purchase was found for this Apple ID. If you subscribed on another
-                  device, sign in with the same Apple ID and try again.
+                  <span className="block">No active subscription found.</span>
+                  <span className="block font-medium mt-0.5">
+                    If you subscribed on another device, sign in with the same Apple ID and try again.
+                  </span>
                 </span>
+              </div>
+            )}
+            {restoreState === 'error' && (
+              <div
+                role="status"
+                className="flex items-start gap-2 bg-[#FFEDD5] border-2 border-[#0F172A] rounded-xl p-2.5 text-[11px] font-bold text-[#9A3412] shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>Couldn&apos;t restore purchases right now. Please try again.</span>
               </div>
             )}
           </section>

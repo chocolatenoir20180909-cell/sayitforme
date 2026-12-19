@@ -41,6 +41,14 @@ import {
 } from './services/api';
 import { generateMockResponse } from './data/mockResponses';
 import { SUPPORT_EMAIL } from './config';
+import {
+  initPurchases,
+  checkProStatus,
+  subscribeProStatus,
+  seedProStatus,
+  restorePurchases,
+} from './services/purchases';
+import type { RestoreStatus } from './services/purchases';
 import type {
   ChatMessage,
   GenerateRequestBody,
@@ -530,6 +538,35 @@ export default function App() {
     safeSet(STORAGE_KEYS.REPORTED, JSON.stringify(reportedKeys));
   }, [reportedKeys]);
 
+  /* ---- Pro entitlement bootstrap: RevenueCat on iOS, local preview on web ---- */
+  useEffect(() => {
+    // Seed from the persisted app state so the first paint (and web preview) is instant.
+    seedProStatus(initial.user.isSubscribed);
+
+    const unsubscribe = subscribeProStatus((isPro) => {
+      setUser((prev) => (prev.isSubscribed === isPro ? prev : { ...prev, isSubscribed: isPro }));
+    });
+
+    let cancelled = false;
+    (async () => {
+      try {
+        await initPurchases();
+        const isPro = await checkProStatus();
+        if (cancelled) return;
+        setUser((prev) => (prev.isSubscribed === isPro ? prev : { ...prev, isSubscribed: isPro }));
+      } catch {
+        // Native purchase bridge unavailable: keep the cached / preview state.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+    // Runs once on mount; initial.user.isSubscribed is the persisted first-paint value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /* ---- navigation & modals ---- */
   const [view, setView] = useState<View>(() =>
     initial.user.hasCompletedOnboarding ? 'workbench' : 'onboarding'
@@ -623,23 +660,29 @@ export default function App() {
     }
   };
 
-  const handleSubscribeSuccess = () => {
+  const handleSubscribeSuccess = (notice?: string) => {
     setUser((prev) => ({ ...prev, isSubscribed: true }));
     setPaywallOpen(false);
     triggerHaptic();
-    showToast('Pro unlocked — unlimited tactics and follow-ups.', 'success');
+    if (notice) {
+      showToast(notice, 'info');
+    } else {
+      showToast('Pro unlocked — unlimited tactics and follow-ups.', 'success');
+    }
   };
 
-  const handleRestorePurchases = async (): Promise<'restored' | 'none'> => {
-    // Simulates the StoreKit restore round-trip; Pro only unlocks when a purchase is found.
-    await new Promise((resolve) => window.setTimeout(resolve, 900));
-    if (user.isSubscribed) {
+  const handleRestorePurchases = async (): Promise<RestoreStatus> => {
+    // RevenueCat on iOS; mirrors the local preview state in a web browser.
+    const result = await restorePurchases();
+    if (result.status === 'restored') {
       triggerHaptic();
-      showToast('Purchases restored — Pro is unlocked.', 'success');
-      return 'restored';
+      showToast(result.message, 'success');
+    } else if (result.status === 'none') {
+      showToast(result.message, 'info');
+    } else {
+      showToast(result.message, 'warn');
     }
-    showToast('No previous Pro purchase was found for this Apple ID.', 'info');
-    return 'none';
+    return result.status;
   };
 
   /* ---- handlers: scene ---- */
@@ -1623,7 +1666,6 @@ export default function App() {
         isOpen={paywallOpen}
         onClose={handlePaywallClose}
         onSubscribeSuccess={handleSubscribeSuccess}
-        onRestorePurchases={handleRestorePurchases}
         freeTriesLeft={user.freeTriesLeft}
       />
 

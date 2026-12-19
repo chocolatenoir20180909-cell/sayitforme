@@ -1,15 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { X, Check, Sparkles, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  X,
+  Check,
+  Sparkles,
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+} from 'lucide-react';
 import { triggerHaptic } from '../utils/imageCompressor';
+import {
+  getFallbackOfferings,
+  getOfferings,
+  purchasePackage,
+  restorePurchases,
+  RESTORE_MESSAGES,
+} from '../services/purchases';
+import type { PaywallOfferings, RestoreStatus } from '../services/purchases';
 
-type RestoreState = 'idle' | 'checking' | 'restored' | 'none';
+type RestoreState = 'idle' | 'checking' | RestoreStatus;
+type PurchaseState = 'idle' | 'purchasing';
+
+interface PurchaseNotice {
+  kind: 'info' | 'error';
+  text: string;
+}
 
 interface PaywallModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubscribeSuccess: () => void;
-  /** Shared with SettingsDrawer via App.tsx — never grants Pro on its own. */
-  onRestorePurchases: () => Promise<'restored' | 'none'>;
+  /** Called only after a confirmed purchase (or the clearly labeled web preview unlock). */
+  onSubscribeSuccess: (notice?: string) => void;
   freeTriesLeft: number;
 }
 
@@ -17,32 +38,101 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   isOpen,
   onClose,
   onSubscribeSuccess,
-  onRestorePurchases,
   freeTriesLeft,
 }) => {
   const [selectedPlan, setSelectedPlan] = useState<'annual' | 'monthly'>('annual');
   const [restoreState, setRestoreState] = useState<RestoreState>('idle');
+  const [restoreMessage, setRestoreMessage] = useState('');
+  const [purchaseState, setPurchaseState] = useState<PurchaseState>('idle');
+  const [purchaseNotice, setPurchaseNotice] = useState<PurchaseNotice | null>(null);
+  const [offerings, setOfferings] = useState<PaywallOfferings>(() => getFallbackOfferings());
 
+  const isPurchasing = purchaseState === 'purchasing';
+  const isRestoring = restoreState === 'checking';
+  const isBusy = isPurchasing || isRestoring;
+
+  /* Reset transient flow state whenever the sheet closes. */
   useEffect(() => {
-    if (!isOpen) setRestoreState('idle');
+    if (!isOpen) {
+      setRestoreState('idle');
+      setRestoreMessage('');
+      setPurchaseState('idle');
+      setPurchaseNotice(null);
+    }
+  }, [isOpen]);
+
+  /* Pull live App Store prices on open; falls back silently on web / offline. */
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    getOfferings()
+      .then((next) => {
+        if (!cancelled) setOfferings(next);
+      })
+      .catch(() => {
+        /* getOfferings never rejects, but stay safe if it ever does. */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSubscribe = () => {
+  const handlePurchase = async () => {
+    if (isBusy) return;
     triggerHaptic();
-    onSubscribeSuccess();
-    onClose();
+    setPurchaseNotice(null);
+    setRestoreState('idle');
+    setRestoreMessage('');
+    setPurchaseState('purchasing');
+
+    try {
+      const planType = selectedPlan === 'annual' ? 'yearly' : 'monthly';
+      const result = await purchasePackage(planType);
+
+      if (result.status === 'purchased' || result.status === 'preview') {
+        if (result.isPro) {
+          onSubscribeSuccess(result.status === 'preview' ? result.message : undefined);
+          onClose();
+          return;
+        }
+        setPurchaseNotice({ kind: 'info', text: result.message });
+        return;
+      }
+
+      if (result.status === 'cancelled') {
+        // User backed out of the Apple sheet: silent, no error styling.
+        setPurchaseNotice(null);
+        return;
+      }
+
+      // 'error' or 'unavailable': calm, friendly explanation.
+      setPurchaseNotice({ kind: 'error', text: result.message });
+    } catch {
+      setPurchaseNotice({
+        kind: 'error',
+        text: 'Purchase could not be completed. Please try again.',
+      });
+    } finally {
+      setPurchaseState('idle');
+    }
   };
 
   const handleRestore = async () => {
-    if (restoreState === 'checking') return;
+    if (isBusy) return;
+    triggerHaptic();
     setRestoreState('checking');
+    setRestoreMessage('');
+    setPurchaseNotice(null);
+
     try {
-      const result = await onRestorePurchases();
-      setRestoreState(result);
+      const result = await restorePurchases();
+      setRestoreState(result.status);
+      setRestoreMessage(result.message);
     } catch {
-      setRestoreState('none');
+      setRestoreState('error');
+      setRestoreMessage(RESTORE_MESSAGES.failed);
     }
   };
 
@@ -61,8 +151,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] hover:bg-[#FACC15] flex items-center justify-center shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            disabled={isPurchasing}
+            className="w-9 h-9 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] hover:bg-[#FACC15] flex items-center justify-center shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
             aria-label="Close Paywall"
           >
             <X className="w-5 h-5" />
@@ -171,12 +263,15 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
         </div>
 
-        {/* Pricing Options */}
+        {/* Pricing Options — store-localized prices with bundled fallback */}
         <div className="space-y-4 mb-6">
           {/* Option 1: Annual Plan (Default Highlighted) */}
-          <div
+          <button
+            type="button"
             onClick={() => setSelectedPlan('annual')}
-            className={`relative rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] ${
+            disabled={isBusy}
+            aria-pressed={selectedPlan === 'annual'}
+            className={`relative w-full text-left rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] disabled:cursor-wait ${
               selectedPlan === 'annual'
                 ? 'bg-[#FACC15] text-[#0F172A] shadow-[3px_3px_0px_#0F172A]'
                 : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
@@ -185,45 +280,94 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             <div className="absolute -top-3 right-4 bg-[#EA580C] border-2 border-[#0F172A] text-white font-extrabold text-[10px] uppercase px-2.5 py-0.5 rounded-full">
               Best Value • SAVE 58%
             </div>
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <div className="font-extrabold text-[#0F172A] text-base">Annual Plan</div>
-                <div className={`text-xs mt-0.5 ${selectedPlan === 'annual' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>3-Day Free Trial · Just $3.33/mo</div>
+                <div className={`text-xs mt-0.5 ${selectedPlan === 'annual' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
+                  3-Day Free Trial · Just {offerings.yearly.perMonthString}/mo
+                </div>
               </div>
-              <div className="text-right">
-                <div className="text-lg font-extrabold text-[#0F172A]">$39.99<span className={`text-xs font-semibold ${selectedPlan === 'annual' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>/yr</span></div>
+              <div className="text-right shrink-0">
+                <div className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap">
+                  {offerings.yearly.priceString}
+                  <span className={`text-xs font-semibold ${selectedPlan === 'annual' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>
+                    /{offerings.yearly.periodShort}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </button>
 
           {/* Option 2: Monthly Plan */}
-          <div
+          <button
+            type="button"
             onClick={() => setSelectedPlan('monthly')}
-            className={`rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] ${
+            disabled={isBusy}
+            aria-pressed={selectedPlan === 'monthly'}
+            className={`w-full text-left rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] disabled:cursor-wait ${
               selectedPlan === 'monthly'
                 ? 'bg-[#FACC15] text-[#0F172A] shadow-[3px_3px_0px_#0F172A]'
                 : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <div className="font-extrabold text-[#0F172A] text-base">Monthly Plan</div>
-                <div className={`text-xs mt-0.5 ${selectedPlan === 'monthly' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>Cancel anytime</div>
+                <div className={`text-xs mt-0.5 ${selectedPlan === 'monthly' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
+                  Cancel anytime
+                </div>
               </div>
-              <div className="text-right">
-                <div className="text-lg font-extrabold text-[#0F172A]">$7.99<span className={`text-xs font-semibold ${selectedPlan === 'monthly' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>/mo</span></div>
+              <div className="text-right shrink-0">
+                <div className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap">
+                  {offerings.monthly.priceString}
+                  <span className={`text-xs font-semibold ${selectedPlan === 'monthly' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>
+                    /{offerings.monthly.periodShort}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </button>
         </div>
 
-        {/* Action Button */}
-        <button
-          onClick={handleSubscribe}
-          className="w-full py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150 mb-4"
-        >
-          {selectedPlan === 'annual' ? 'Start 3-Day Free Trial' : 'Unlock Pro Access Now'}
-        </button>
+        {/* Action Button + inline purchase notice */}
+        <div className="mb-4 space-y-3">
+          <button
+            type="button"
+            onClick={handlePurchase}
+            disabled={isBusy}
+            aria-busy={isPurchasing}
+            className="w-full min-h-[56px] px-4 py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150 inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-wait disabled:active:translate-x-0 disabled:active:translate-y-0 disabled:active:shadow-[3px_3px_0px_#0F172A]"
+          >
+            {isPurchasing ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                <span>Processing Purchase...</span>
+              </>
+            ) : (
+              <span>
+                {selectedPlan === 'annual' ? 'Start 3-Day Free Trial' : 'Unlock Pro Access Now'}
+              </span>
+            )}
+          </button>
+
+          {purchaseNotice && (
+            <div
+              role="status"
+              className={`mx-auto max-w-sm flex items-start gap-1.5 border-2 border-[#0F172A] rounded-xl p-2.5 text-[11px] font-bold text-left shadow-[2px_2px_0px_#0F172A] animate-fade-up ${
+                purchaseNotice.kind === 'error'
+                  ? 'bg-[#FFEDD5] text-[#9A3412]'
+                  : 'bg-white text-[#0F172A]'
+              }`}
+            >
+              {purchaseNotice.kind === 'error' ? (
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+              ) : (
+                <Info className="w-3.5 h-3.5 shrink-0 mt-px text-[#EA580C]" />
+              )}
+              <span className="leading-relaxed break-words">{purchaseNotice.text}</span>
+            </div>
+          )}
+        </div>
 
         {/* Apple 3.1.1 Required Bottom Links & Terms */}
         <div className="space-y-3 text-center">
@@ -232,13 +376,11 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             <button
               type="button"
               onClick={handleRestore}
-              disabled={restoreState === 'checking'}
+              disabled={isBusy}
               className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-2 text-xs font-bold text-[#0F172A] underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C] disabled:opacity-60 disabled:cursor-wait"
             >
-              {restoreState === 'checking' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>
-                {restoreState === 'checking' ? 'Checking App Store...' : 'Restore Purchases'}
-              </span>
+              {isRestoring && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isRestoring ? 'Checking App Store...' : 'Restore Purchases'}</span>
             </button>
           </div>
 
@@ -248,7 +390,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               className="mx-auto max-w-xs flex items-start gap-1.5 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-xl p-2 text-[10px] font-bold text-[#065F46] text-left shadow-[2px_2px_0px_#0F172A] animate-fade-up"
             >
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" />
-              <span>Purchases restored — Pro is unlocked on this device.</span>
+              <span>{restoreMessage || RESTORE_MESSAGES.restored}</span>
             </div>
           )}
           {restoreState === 'none' && (
@@ -258,9 +400,20 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-[#9A3412]" />
               <span>
-                No previous Pro purchase was found for this Apple ID. If you subscribed on another
-                device, sign in with the same Apple ID and try again.
+                <span className="block">{restoreMessage || RESTORE_MESSAGES.none}</span>
+                <span className="block font-medium mt-0.5">
+                  If you subscribed on another device, sign in with the same Apple ID and try again.
+                </span>
               </span>
+            </div>
+          )}
+          {restoreState === 'error' && (
+            <div
+              role="status"
+              className="mx-auto max-w-xs flex items-start gap-1.5 bg-[#FFEDD5] border-2 border-[#0F172A] rounded-xl p-2 text-[10px] font-bold text-[#9A3412] text-left shadow-[2px_2px_0px_#0F172A] animate-fade-up"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
+              <span>{restoreMessage || RESTORE_MESSAGES.failed}</span>
             </div>
           )}
 
