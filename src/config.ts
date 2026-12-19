@@ -8,9 +8,9 @@ export const SUPPORT_EMAIL = 'sayitformesupport@gmail.com';
 
 /* ---- RevenueCat / App Store subscription identifiers ---- */
 
-/** Public Apple SDK key. Falls back to the placeholder when unset. */
-export const REVENUECAT_APPLE_API_KEY = (
-  import.meta.env.VITE_REVENUECAT_APPLE_KEY || 'appl_placeholder_key'
+/** Public iOS SDK key. Falls back to the placeholder when unset. */
+export const REVENUECAT_IOS_API_KEY = (
+  import.meta.env.VITE_REVENUECAT_IOS_KEY || 'appl_placeholder_key'
 ).trim();
 
 /** Single entitlement that gates every Pro capability. */

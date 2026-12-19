@@ -22,7 +22,7 @@ import {
   PRO_ENTITLEMENT_ID,
   PRO_FALLBACK_PRICES,
   PRO_PRODUCT_IDS,
-  REVENUECAT_APPLE_API_KEY,
+  REVENUECAT_IOS_API_KEY,
 } from '../config';
 
 /* ------------------------------------------------------------------ */
@@ -214,9 +214,9 @@ export function initPurchases(): Promise<boolean> {
     const rc = await loadRevenueCat();
     if (!rc) return false;
 
-    const apiKey = REVENUECAT_APPLE_API_KEY;
+    const apiKey = REVENUECAT_IOS_API_KEY;
     if (!apiKey) {
-      console.warn('[purchases] Missing VITE_REVENUECAT_APPLE_KEY; purchases stay unavailable.');
+      console.warn('[purchases] Missing VITE_REVENUECAT_IOS_KEY; purchases stay unavailable.');
       return false;
     }
 

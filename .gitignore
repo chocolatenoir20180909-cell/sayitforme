@@ -15,6 +15,11 @@ worker/node_modules/
 worker/.wrangler/
 worker/.dev.vars
 
+# signing keys & provisioning files (never commit)
+*.p8
+*.p12
+*.mobileprovision
+
 # editor / tooling
 .DS_Store
 *.log

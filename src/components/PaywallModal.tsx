@@ -217,8 +217,8 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </h2>
           <p className="text-xs text-[#57534E]">
             {freeTriesLeft > 0
-              ? `You have ${freeTriesLeft} complimentary generation${freeTriesLeft === 1 ? '' : 's'} left — or unlock unlimited access with a 3-day free trial.`
-              : 'You have 0 complimentary generations left — or unlock unlimited access with a 3-day free trial.'}
+              ? `You have ${freeTriesLeft} complimentary generation${freeTriesLeft === 1 ? '' : 's'} left — or unlock unlimited access with SayItForMe Pro.`
+              : 'You have 0 complimentary generations left — unlock unlimited access with SayItForMe Pro.'}
           </p>
         </div>
 
@@ -284,7 +284,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               <div className="min-w-0">
                 <div className="font-extrabold text-[#0F172A] text-base">Annual Plan</div>
                 <div className={`text-xs mt-0.5 ${selectedPlan === 'annual' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
-                  3-Day Free Trial · Just {offerings.yearly.perMonthString}/mo
+                  Just {offerings.yearly.perMonthString}/mo · billed annually
                 </div>
               </div>
               <div className="text-right shrink-0">
@@ -345,7 +345,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
               </>
             ) : (
               <span>
-                {selectedPlan === 'annual' ? 'Start 3-Day Free Trial' : 'Unlock Pro Access Now'}
+                {selectedPlan === 'annual' ? 'Subscribe Now' : 'Unlock Pro Access Now'}
               </span>
             )}
           </button>
@@ -442,8 +442,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             Subscription automatically renews unless auto-renew is turned off at least 24 hours
             before the end of the current period. Your account will be charged for renewal within
             24 hours prior to the end of the current period. Auto-renew can be managed or turned
-            off anytime in your App Store account settings after purchase. Any unused portion of a
-            free trial is forfeited when you purchase a subscription.
+            off anytime in your App Store account settings after purchase.
           </p>
           <p className="text-[10px] text-[#475569] leading-relaxed">
             For communication reference only—not professional, medical, or financial advice. AI
