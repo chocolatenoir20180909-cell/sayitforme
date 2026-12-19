@@ -128,16 +128,15 @@ const TONE_FILLS: Record<BubbleTone, string> = {
 
 interface SceneBubbleProps {
   tone: BubbleTone;
-  question: string;
-  action: string;
+  /** Single bold pain-point hook — the action line is intentionally left for the main app. */
+  title: string;
   tail: 'left' | 'right';
   delayClass?: string;
 }
 
 const SceneBubble: React.FC<SceneBubbleProps> = ({
   tone,
-  question,
-  action,
+  title,
   tail,
   delayClass = '',
 }) => {
@@ -145,7 +144,7 @@ const SceneBubble: React.FC<SceneBubbleProps> = ({
   return (
     <div className={`ob-bubble-float ${delayClass} relative`}>
       <div
-        className="relative rounded-[18px_14px_17px_13px] border-2 border-[#0F172A] px-2.5 py-2 text-left text-[11px] font-extrabold leading-[1.25] tracking-[-0.01em] text-[#0F172A] shadow-[2.5px_2.5px_0px_#0F172A]"
+        className="relative flex min-h-[44px] items-center justify-center rounded-[18px_14px_17px_13px] border-2 border-[#0F172A] px-1.5 py-2.5 text-center text-[12px] min-[375px]:text-[13px] min-[400px]:text-[14px] font-extrabold leading-[1.15] tracking-[-0.025em] text-[#0F172A] shadow-[2.5px_2.5px_0px_#0F172A]"
         style={{ backgroundColor: fill }}
       >
         <span
@@ -153,8 +152,7 @@ const SceneBubble: React.FC<SceneBubbleProps> = ({
           style={{ backgroundColor: 'rgba(255, 255, 255, 0.5)' }}
           aria-hidden="true"
         />
-        <span className="relative block">{question}</span>
-        <span className="relative block">· {action}</span>
+        <span className="relative block whitespace-nowrap">{title}</span>
         <BubbleTail fill={fill} flip={tail === 'right'} className={tail === 'left' ? 'left-5' : 'right-5'} />
       </div>
     </div>
@@ -166,18 +164,12 @@ const Page2Scene: React.FC = () => (
     {/* Four tilted dopamine bubbles floating above the picture */}
     <div className="relative z-20 -mb-3 grid grid-cols-2 items-start gap-x-2.5 gap-y-2.5 px-0.5">
       <div className="-rotate-[2.6deg]">
-        <SceneBubble
-          tone="mint"
-          question="Sudden Rent Hike?"
-          action="Push back smart."
-          tail="left"
-        />
+        <SceneBubble tone="mint" title="Sudden Rent Hike?" tail="left" />
       </div>
       <div className="translate-y-2 rotate-[2.2deg]">
         <SceneBubble
           tone="coral"
-          question="Gym Deposit & Fees?"
-          action="Call it out."
+          title="Gym Deposit & Fees?"
           tail="right"
           delayClass="ob-bubble-float-delay"
         />
@@ -185,8 +177,7 @@ const Page2Scene: React.FC = () => (
       <div className="-translate-y-0.5 rotate-[1.6deg]">
         <SceneBubble
           tone="lavender"
-          question="Unfair Deal on Marketplace?"
-          action="Negotiate like a pro."
+          title="Unfair Marketplace Deal?"
           tail="left"
           delayClass="ob-bubble-float-delay-2"
         />
@@ -194,8 +185,7 @@ const Page2Scene: React.FC = () => (
       <div className="translate-y-1 rotate-[-2deg]">
         <SceneBubble
           tone="butter"
-          question="Late-Night Overtime?"
-          action="Say no with class."
+          title="Late-Night Overtime?"
           tail="right"
           delayClass="ob-bubble-float-delay-3"
         />

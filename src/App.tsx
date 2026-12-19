@@ -1607,7 +1607,7 @@ export default function App() {
     <>
       <div className="min-h-screen w-full bg-paper flex justify-center">
         <div
-          className="w-full max-w-md min-h-screen flex flex-col px-4 sm:px-5"
+          className="w-full max-w-md min-h-screen flex flex-col px-3 sm:px-5"
           style={{
             paddingTop: 'calc(env(safe-area-inset-top) + 12px)',
             paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)',

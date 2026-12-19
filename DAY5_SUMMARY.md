@@ -32,7 +32,7 @@
 
 - **Settings 抽屉**（`src/components/SettingsDrawer.tsx`）：Restore Purchases、Saved Scripts 复制/删除、隐私政策与服务条款入口、重播引导、Reset Local Data 二次确认。
 - **独立合规静态页**：`privacy.html`、`terms.html`（项目根目录，经 Vite 构建输出为 `/privacy.html`、`/terms.html`），与 App 同款 Neo-Pop 手账视觉；全站清除 `lawyer / sue / legal advice` 等审核敏感词，仅保留规定的免责声明句。
-- **客服邮箱统一常量**：`src/config.ts` 导出 `SUPPORT_EMAIL`，Settings 直接引用；隐私页与服务条款用 `__SUPPORT_EMAIL__` 占位，由 `vite.config.ts` 在开发与构建时注入。上架前只需改这一处即可全站同步。
+- **客服邮箱统一常量**：`src/config.ts` 导出 `SUPPORT_EMAIL`，Settings 直接引用；隐私页与服务条款当时用构建期邮箱占位符，由 `vite.config.ts` 在开发与构建时注入（Day 9 已改为 HTML 内直接写入正式邮箱 `sayitformesupport@gmail.com`，并移除注入插件）。
 - **去除技术黑话**：设置页、隐私页、服务条款中不再出现 Canvas 字样，改为 "compressed locally on your device" 等用户语言。
 
 ## 5. UI / 文案最终打磨

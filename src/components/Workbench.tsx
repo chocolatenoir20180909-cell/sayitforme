@@ -137,10 +137,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   return (
     <div className="space-y-5 pb-6">
       {/* Top Navbar */}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-2 min-w-0">
-          <BotAvatar size="sm" isThinking={isLoading} />
-          <span className="font-extrabold text-base tracking-tight text-[#0F172A] max-[399px]:hidden">
+      <div className="flex items-center justify-between gap-1.5 pt-1">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <BotAvatar size="sm" isThinking={isLoading} className="shrink-0" />
+          <span className="font-extrabold text-sm min-[400px]:text-[15px] tracking-tight text-[#0F172A] whitespace-nowrap max-[374px]:hidden">
             SayItForMe
           </span>
         </div>
@@ -150,7 +150,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
               Opens the My Log drawer with both Savings Log and Saved Scripts. */}
           <button
             onClick={onOpenLog}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] whitespace-nowrap active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            className="flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-[11px] font-extrabold shadow-[2px_2px_0px_#0F172A] whitespace-nowrap active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
             title="My Log — savings ledger & saved scripts"
             aria-label={`Open My Log: $${savedTotal} self-logged savings, ${savedCount} saved ${savedCount === 1 ? 'script' : 'scripts'}`}
           >
@@ -170,7 +170,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           ) : (
             <button
               onClick={onOpenPaywall}
-              className={`flex items-center gap-1 px-1.5 py-1.5 rounded-full text-[11px] font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap ${
+              className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-full text-[11px] font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap ${
                 freeTriesLeft > 0 ? 'bg-white text-[#0F172A]' : 'bg-[#FFEDD5] text-[#9A3412] animate-pulse'
               }`}
             >
