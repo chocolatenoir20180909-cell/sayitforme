@@ -455,8 +455,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     <p className="font-extrabold">Reset all local data?</p>
                     <p className="font-semibold mt-1">
                       This clears your saved scripts, the self-logged savings entries you added,
-                      and hidden reports on this device. Your free trial count will remain
-                      unchanged. This cannot be undone.
+                      and hidden reports on this device. Your complimentary generation count will
+                      remain unchanged. This cannot be undone.
                     </p>
                   </div>
                 </div>

@@ -16,7 +16,7 @@ export const USER_MESSAGES = {
   offline: 'No internet connection. Please check your network and try again.',
   timeout: 'Request timed out. Your connection seems slow—please try again.',
   rateLimited: 'Too many requests right now. Please wait a moment and try again.',
-  server: 'Our AI coach hit a temporary snag. Please tap retry—no free trial credit was used.',
+  server: 'Our AI coach hit a temporary snag. Please tap retry—no complimentary generation was used.',
   unreadableImage:
     "We couldn't clearly read the text in that screenshot. Try uploading a sharper crop or pasting the message directly.",
   safety:
