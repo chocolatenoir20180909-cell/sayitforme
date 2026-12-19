@@ -11,7 +11,6 @@ import {
   Image,
   Trash2,
   Send,
-  DollarSign,
   Bookmark,
   Sparkles,
   Settings,
@@ -38,9 +37,9 @@ interface WorkbenchProps {
   isSubscribed: boolean;
   savedTotal: number;
   savedCount: number;
-  onOpenTracker: () => void;
+  /** Opens the unified My Log drawer (Savings Log + Saved Scripts). */
+  onOpenLog: () => void;
   onOpenPaywall: () => void;
-  onOpenSaved: () => void;
   onOpenSettings: () => void;
   /** Friendly inline notice for validation / network / safety / parse errors. */
   notice: InlineNotice | null;
@@ -70,9 +69,8 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   isSubscribed,
   savedTotal,
   savedCount,
-  onOpenTracker,
+  onOpenLog,
   onOpenPaywall,
-  onOpenSaved,
   onOpenSettings,
   notice,
   onDismissNotice,
@@ -142,36 +140,22 @@ export const Workbench: React.FC<WorkbenchProps> = ({
       <div className="flex items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2 min-w-0">
           <BotAvatar size="sm" isThinking={isLoading} />
-          <span className="font-extrabold text-base tracking-tight text-[#0F172A] max-[379px]:hidden">
+          <span className="font-extrabold text-base tracking-tight text-[#0F172A] max-[399px]:hidden">
             SayItForMe
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {/* Self-logged savings pill (opens the personal savings log) */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Unified Log pill: bookmark icon + self-logged savings total.
+              Opens the My Log drawer with both Savings Log and Saved Scripts. */}
           <button
-            onClick={onOpenTracker}
-            className="flex items-center gap-0.5 px-2 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-            title="My savings log (amounts you logged yourself)"
-            aria-label={`Open your self-logged savings tracker: $${savedTotal}`}
+            onClick={onOpenLog}
+            className="flex items-center gap-1 px-2 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] whitespace-nowrap active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            title="My Log — savings ledger & saved scripts"
+            aria-label={`Open My Log: $${savedTotal} self-logged savings, ${savedCount} saved ${savedCount === 1 ? 'script' : 'scripts'}`}
           >
-            <DollarSign className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>{savedTotal}</span>
-          </button>
-
-          {/* Saved Scripts Button */}
-          <button
-            onClick={onOpenSaved}
-            className="relative p-2 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-            title="Saved Scripts"
-            aria-label="Saved Scripts"
-          >
-            <Bookmark className="w-4 h-4" />
-            {savedCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#EA580C] border border-[#0F172A] text-white font-extrabold text-[10px] flex items-center justify-center">
-                {savedCount}
-              </span>
-            )}
+            <Bookmark className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+            <span>Log: ${savedTotal.toLocaleString()}</span>
           </button>
 
           {/* Pro Status / Free Tries Pill */}
@@ -207,10 +191,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         </div>
       </div>
 
-      {/* Privacy Trust Bar */}
-      <div className="flex items-center justify-center gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-full py-2 px-4 text-xs font-semibold text-[#065F46] shadow-[2px_2px_0px_#0F172A]">
+      {/* Privacy Trust Bar: single line on 375px, never truncated or wrapped */}
+      <div className="flex items-center justify-center gap-1.5 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-full py-2 px-3 text-[11px] sm:text-xs font-semibold text-[#065F46] shadow-[2px_2px_0px_#0F172A]">
         <ShieldCheck className="w-4 h-4 text-[#065F46] shrink-0" />
-        <span className="truncate">No Keyboard Permissions • Screenshots Never Stored</span>
+        <span className="whitespace-nowrap tracking-[-0.015em]">No Keyboard Access • Zero Server Storage</span>
       </div>
 
       {/* 2x2 Scene Selector */}

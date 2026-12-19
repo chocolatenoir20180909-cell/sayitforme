@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FC, ChangeEvent } from 'react';
 import {
   ArrowLeft,
@@ -14,14 +14,12 @@ import {
   Trash2,
   ShieldCheck,
   Settings,
-  ChevronRight,
   ChevronDown,
   Star,
   AlertTriangle,
   MessageSquare,
   DollarSign,
   Info,
-  Clock,
   Plus,
   RefreshCw,
   Mail,
@@ -30,7 +28,8 @@ import {
 import { Onboarding } from './components/Onboarding';
 import { Workbench } from './components/Workbench';
 import { PaywallModal } from './components/PaywallModal';
-import { TrackerModal } from './components/TrackerModal';
+import { LogDrawer } from './components/LogDrawer';
+import type { LogTab } from './components/LogDrawer';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { BotAvatar } from './components/BotAvatar';
 import { compressImage, triggerHaptic, IMAGE_ERRORS } from './utils/imageCompressor';
@@ -84,8 +83,6 @@ const TONE_META: Record<ToneType, { label: string }> = {
   assertive: { label: 'Assertive' },
 };
 
-const SCENE_ORDER: SceneType[] = ['rent', 'refund', 'marketplace', 'work'];
-
 const REPORT_REASONS = [
   'Inappropriate tone',
   'Offensive / Aggressive',
@@ -96,7 +93,6 @@ const REPORT_REASONS = [
 /* ---- Visual system: warm cream paper x mustard x caramel ---- */
 const CARD = 'bg-white border-2 border-[#0F172A] rounded-2xl shadow-[3px_3px_0px_#0F172A]';
 const CARD_SM = 'bg-white border-2 border-[#0F172A] rounded-xl shadow-[2px_2px_0px_#0F172A]';
-const PRESS = 'active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all';
 const CTA =
   'bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150';
 const INPUT =
@@ -109,16 +105,8 @@ const LETTER_BADGE: Record<StrategyId, string> = {
   C: 'bg-[#FFEDD5] text-[#9A3412]',
 };
 
-function strategyBadgeClass(strategy: string): string {
-  if (strategy === 'The Bridge Builder') return LETTER_BADGE.A;
-  if (strategy === 'The Clear Boundary') return LETTER_BADGE.B;
-  if (strategy === 'The Short Walk-Away') return LETTER_BADGE.C;
-  return 'bg-white text-[#0F172A]';
-}
-
-type View = 'onboarding' | 'workbench' | 'results' | 'saved';
+type View = 'onboarding' | 'workbench' | 'results';
 type PaywallMode = 'soft' | 'hard';
-type SavedFilter = 'all' | SceneType;
 
 interface UserState {
   freeTriesLeft: number;
@@ -345,18 +333,6 @@ function legacyCopy(text: string): boolean {
   }
 }
 
-function formatTimestamp(ts: number): string {
-  try {
-    return new Date(ts).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
-  } catch {
-    return 'Recently';
-  }
-}
-
 function truncate(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max - 1).trimEnd()}…`;
@@ -560,7 +536,8 @@ export default function App() {
   );
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallMode, setPaywallMode] = useState<PaywallMode>('soft');
-  const [trackerOpen, setTrackerOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const [logTab, setLogTab] = useState<LogTab>('savings');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -584,9 +561,6 @@ export default function App() {
   const [followUpLoading, setFollowUpLoading] = useState(false);
   const [followUpCompressing, setFollowUpCompressing] = useState(false);
   const [followUpError, setFollowUpError] = useState<InlineNotice | null>(null);
-
-  /* ---- saved scripts filter ---- */
-  const [savedFilter, setSavedFilter] = useState<SavedFilter>('all');
 
   const copyTimer = useRef<number | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
@@ -612,26 +586,17 @@ export default function App() {
     setToast({ id: Date.now(), text, kind });
   };
 
-  const filteredScripts = useMemo(() => {
-    if (savedFilter === 'all') return savedScripts;
-    return savedScripts.filter((item) => item.scene === savedFilter);
-  }, [savedScripts, savedFilter]);
+  /** Unified My Log drawer: the top pill opens on Savings Log; results $ pill too. */
+  const openLog = (tab: LogTab = 'savings') => {
+    setLogTab(tab);
+    setLogOpen(true);
+  };
 
-  // Top & bottom totals on the Saved Scripts page follow the active scene filter.
-  const savedViewTotals = useMemo(() => {
-    const isFiltered = savedFilter !== 'all';
-    const loggedScripts = filteredScripts.filter(
-      (s) => typeof s.savedAmount === 'number' && s.savedAmount > 0
-    );
-    const subtotal = loggedScripts.reduce((sum, s) => sum + (s.savedAmount ?? 0), 0);
-    return {
-      isFiltered,
-      label: isFiltered ? SCENE_META[savedFilter as SceneType].label : 'Self-Logged Savings',
-      amount: isFiltered ? subtotal : tracker.totalSaved,
-      wins: isFiltered ? loggedScripts.length : tracker.negotiations,
-      scriptCount: filteredScripts.length,
-    };
-  }, [filteredScripts, savedFilter, tracker.totalSaved, tracker.negotiations]);
+  const handleDraftNewFromLog = () => {
+    setLogOpen(false);
+    setView('workbench');
+    window.scrollTo({ top: 0 });
+  };
 
   const currentRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
   const displayScene = currentRound?.scene ?? scene;
@@ -1102,9 +1067,8 @@ export default function App() {
         isSubscribed={user.isSubscribed}
         savedTotal={tracker.totalSaved}
         savedCount={savedScripts.length}
-        onOpenTracker={() => setTrackerOpen(true)}
+        onOpenLog={() => openLog('savings')}
         onOpenPaywall={handleOpenPaywallSoft}
-        onOpenSaved={() => setView('saved')}
         onOpenSettings={() => setSettingsOpen(true)}
         notice={generateNotice}
         onDismissNotice={() => setGenerateNotice(null)}
@@ -1186,7 +1150,7 @@ export default function App() {
           </div>
 
           <button
-            onClick={() => setTrackerOpen(true)}
+            onClick={() => openLog('savings')}
             className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
             title="Open your self-logged savings"
             aria-label="Open your self-logged savings tracker"
@@ -1635,196 +1599,6 @@ export default function App() {
     );
   };
 
-  const renderSaved = () => (
-    <div className="flex-1 flex flex-col gap-4 pb-4">
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <button onClick={() => setView('workbench')} className={HOME_BTN}>
-          <ArrowLeft className="w-4 h-4" />
-          <span>Home</span>
-        </button>
-        <div className="text-center min-w-0">
-          <div className="text-sm font-extrabold text-[#0F172A]">Saved Scripts</div>
-          <div className="text-[10px] font-semibold text-[#475569]">Local library · stored on this device</div>
-        </div>
-        <span className="inline-flex items-center gap-1 px-2.5 min-h-[36px] rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[#0F172A] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] shrink-0">
-          <Bookmark className="w-3.5 h-3.5" />
-          <span>{savedScripts.length}</span>
-        </span>
-      </div>
-
-      {/* Summary banner — follows the active scene filter; All shows the global total */}
-      <div className={`${CARD} p-4 flex items-center justify-between gap-3`}>
-        <div className="min-w-0">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
-            {savedViewTotals.isFiltered ? `${savedViewTotals.label} Subtotal` : 'Self-Logged Savings'} ·{' '}
-            {savedViewTotals.wins} you logged
-          </div>
-          <div className="text-2xl font-extrabold text-[#065F46] mt-0.5">
-            ${savedViewTotals.amount.toLocaleString()}
-          </div>
-          {savedViewTotals.isFiltered && (
-            <div className="text-[10px] font-semibold text-[#475569] mt-1 leading-relaxed">
-              {savedViewTotals.scriptCount} saved{' '}
-              {savedViewTotals.scriptCount === 1 ? 'script' : 'scripts'} in{' '}
-              {savedViewTotals.label} · All scenes: ${tracker.totalSaved.toLocaleString()}
-            </div>
-          )}
-          <div className="text-[10px] font-semibold text-[#57534E] mt-1 leading-relaxed">
-            Amounts you entered yourself · personal record, not verified savings
-          </div>
-        </div>
-        <button
-          onClick={() => setView('workbench')}
-          className={`min-h-[44px] px-3.5 rounded-xl bg-white border-2 border-[#0F172A] text-xs font-extrabold text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] shrink-0 ${PRESS}`}
-        >
-          Draft new reply
-        </button>
-      </div>
-
-      {/* Scene filter chips: full-bleed horizontal scroll, content-aligned at rest */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 sm:-mx-5 px-4 sm:px-5 no-scrollbar">
-        {([
-          { key: 'all' as SavedFilter, label: 'All', emoji: '✨' },
-          ...SCENE_ORDER.map((s) => ({
-            key: s as SavedFilter,
-            label: SCENE_META[s].label,
-            emoji: SCENE_META[s].emoji,
-          })),
-        ]).map((chip) => {
-          const active = savedFilter === chip.key;
-          return (
-            <button
-              key={chip.key}
-              onClick={() => setSavedFilter(chip.key)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full text-xs font-extrabold border-2 border-[#0F172A] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
-                active
-                  ? 'bg-[#FACC15] text-[#0F172A] shadow-[2px_2px_0px_#0F172A]'
-                  : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
-              }`}
-            >
-              <span>{chip.emoji}</span>
-              <span>{chip.label}</span>
-            </button>
-          );
-        })}
-        {/* Trailing spacer: Safari ignores padding-right inside horizontal scrollers */}
-        <span aria-hidden="true" className="shrink-0 w-4 sm:w-5" />
-      </div>
-
-      {/* Script list */}
-      {filteredScripts.length === 0 ? (
-        <div className={`${CARD} p-6 text-center space-y-3`}>
-          <div className="w-12 h-12 rounded-2xl bg-[#FEF08A] border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] mx-auto flex items-center justify-center text-[#854D0E]">
-            <Bookmark className="w-5 h-5" />
-          </div>
-          <div className="text-sm font-extrabold text-[#0F172A]">
-            {savedScripts.length === 0 ? 'No saved scripts yet' : 'Nothing in this filter yet'}
-          </div>
-          <p className="text-xs font-medium text-[#475569] leading-relaxed">
-            {savedScripts.length === 0
-              ? 'Craft a reply, then tap Save to keep your favorite wording here for next time.'
-              : 'Try another scene filter, or switch back to All.'}
-          </p>
-          <button
-            onClick={() => {
-              if (savedScripts.length > 0) setSavedFilter('all');
-              else setView('workbench');
-            }}
-            className={`inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl text-xs ${CTA}`}
-          >
-            <span>{savedScripts.length > 0 ? 'Show all scripts' : 'Draft a reply'}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredScripts.map((item) => {
-            const copyKey = `saved-${item.id}`;
-            return (
-              <div key={item.id} className={`${CARD} p-4 space-y-2.5`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-paper border-2 border-[#0F172A] text-[10px] font-extrabold text-[#0F172A]">
-                      {SCENE_META[item.scene].emoji} {SCENE_META[item.scene].label}
-                    </span>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full border-2 border-[#0F172A] text-[10px] font-extrabold ${strategyBadgeClass(item.strategy)}`}>
-                      {item.strategy}
-                    </span>
-                  </div>
-                  {typeof item.savedAmount === 'number' && item.savedAmount > 0 && (
-                    <span className="text-[11px] font-extrabold text-[#065F46] bg-[#D1FAE5] border-2 border-[#0F172A] rounded-full px-2 py-0.5 shrink-0">
-                      +${item.savedAmount.toLocaleString()} saved
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-[10px] font-semibold text-[#475569] flex flex-wrap items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  <span>{formatTimestamp(item.timestamp)}</span>
-                  <span>·</span>
-                  <span>{TONE_META[item.tone].label} tone</span>
-                  <span>·</span>
-                  <span>{item.tag}</span>
-                </div>
-
-                <p className="text-sm leading-relaxed text-[#0F172A] whitespace-pre-wrap">
-                  {item.reply}
-                </p>
-
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    onClick={() => handleCopy(item.reply, copyKey)}
-                    className={`flex-1 min-h-[44px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 border-2 border-[#0F172A] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none ${
-                      copiedKey === copyKey
-                        ? 'bg-[#D1FAE5] text-[#065F46] shadow-[2px_2px_0px_#0F172A]'
-                        : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15]'
-                    }`}
-                  >
-                    {copiedKey === copyKey ? (
-                      <Check className="w-4 h-4" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                    <span>{copiedKey === copyKey ? 'Copied ✓' : 'Copy'}</span>
-                  </button>
-                  <button
-                    onClick={() => handleDeleteSaved(item.id)}
-                    className="min-h-[44px] w-11 rounded-xl bg-white border-2 border-[#0F172A] text-[#475569] shadow-[2px_2px_0px_#0F172A] hover:text-[#9A3412] hover:bg-[#FFEDD5] flex items-center justify-center active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-                    aria-label="Delete saved script"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="text-center text-[11px] font-semibold text-[#475569] pt-1 leading-relaxed">
-        {savedViewTotals.isFiltered ? (
-          <>
-            {savedViewTotals.label} subtotal across {savedViewTotals.scriptCount} saved{' '}
-            {savedViewTotals.scriptCount === 1 ? 'script' : 'scripts'}:{' '}
-            <span className="text-[#065F46] font-extrabold">
-              ${savedViewTotals.amount.toLocaleString()}
-            </span>
-          </>
-        ) : (
-          <>
-            Self-logged savings across {savedScripts.length} saved{' '}
-            {savedScripts.length === 1 ? 'script' : 'scripts'}:{' '}
-            <span className="text-[#065F46] font-extrabold">
-              ${tracker.totalSaved.toLocaleString()}
-            </span>
-          </>
-        )}
-      </div>
-
-      <Disclaimer className="pt-1" />
-    </div>
-  );
-
   /* ------------------------------------------------------------------ */
   /*  Root render                                                        */
   /* ------------------------------------------------------------------ */
@@ -1841,7 +1615,6 @@ export default function App() {
         >
           {view === 'workbench' && renderWorkbench()}
           {view === 'results' && renderResults()}
-          {view === 'saved' && renderSaved()}
         </div>
       </div>
 
@@ -1854,16 +1627,23 @@ export default function App() {
         freeTriesLeft={user.freeTriesLeft}
       />
 
-      {/* Local Saved $ Tracker */}
-      <TrackerModal
-        isOpen={trackerOpen}
-        onClose={() => setTrackerOpen(false)}
+      {/* Unified My Log drawer: My Savings Log ledger + Saved Scripts library */}
+      <LogDrawer
+        isOpen={logOpen}
+        onClose={() => setLogOpen(false)}
+        initialTab={logTab}
+        onDraftNew={handleDraftNewFromLog}
         savedTotal={tracker.totalSaved}
+        loggedWins={tracker.negotiations}
         defaultScene={scene}
         ledger={ledger}
         onAddAmount={handleAddManualAmount}
         onDeleteEntry={handleDeleteLedgerEntry}
         onResetTracker={handleResetTracker}
+        savedScripts={savedScripts}
+        copiedKey={copiedKey}
+        onCopy={handleCopy}
+        onDeleteSaved={handleDeleteSaved}
       />
 
       {/* Apple Guideline 1.2 report flow */}
