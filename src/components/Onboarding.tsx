@@ -59,17 +59,13 @@ const WinChatSticker: React.FC = () => (
 /* Full-width comic art with no frame or shadow. The PNG paper tone is
    calibrated to the page background (#F4F1EA), so the art melts straight
    into the warm page. */
-const ComicArt: React.FC<{ src: string; alt: string; className?: string }> = ({
-  src,
-  alt,
-  className = 'h-auto w-full',
-}) => (
+const ComicArt: React.FC<{ src: string; alt: string }> = ({ src, alt }) => (
   <img
     src={src}
     width={1408}
     height={768}
     alt={alt}
-    className={`pointer-events-none relative z-10 block ${className} select-none`}
+    className="pointer-events-none relative z-10 block h-auto w-full select-none"
     draggable={false}
   />
 );
@@ -165,8 +161,9 @@ const SceneBubble: React.FC<SceneBubbleProps> = ({
 
 const Page2Scene: React.FC = () => (
   <div className="relative w-full select-none">
-    {/* Four tilted dopamine bubbles floating above the picture */}
-    <div className="relative z-20 -mb-3 grid grid-cols-2 items-start gap-x-2.5 gap-y-2.5 px-0.5">
+    {/* Four tilted dopamine bubbles floating above the picture.
+        mt-4 keeps the top row clearly separated from the headline. */}
+    <div className="relative z-20 -mb-3 mt-4 grid grid-cols-2 items-start gap-x-2.5 gap-y-2.5 px-0.5">
       <div className="-rotate-[2.6deg]">
         <SceneBubble tone="mint" title="Sudden Rent Hike?" tail="left" />
       </div>
@@ -196,12 +193,10 @@ const Page2Scene: React.FC = () => (
       </div>
     </div>
 
-    {/* Illustration scaled down proportionally on short viewports so the
-        bubbles, art, and bottom pagination keep clear breathing room. */}
+    {/* Full-width illustration, no frame / shadow, blending into #F4F1EA */}
     <ComicArt
       src="/onboarding-page2.png"
       alt="You yell with a burst of orange lightning, knocking a terrified money-grabbing landlord backwards."
-      className="mx-auto h-auto w-full max-h-[25vh] object-contain"
     />
   </div>
 );
