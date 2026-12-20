@@ -162,8 +162,9 @@ const SceneBubble: React.FC<SceneBubbleProps> = ({
 const Page2Scene: React.FC = () => (
   <div className="relative w-full select-none">
     {/* Four tilted dopamine bubbles floating above the picture.
-        mt-4 keeps the top row clearly separated from the headline. */}
-    <div className="relative z-20 -mb-3 mt-4 grid grid-cols-2 items-start gap-x-2.5 gap-y-2.5 px-0.5">
+        mt-6 guarantees 24px of hard clearance below the headline; no negative
+        margins are used here. */}
+    <div className="relative z-20 mt-6 grid grid-cols-2 items-start gap-x-2.5 gap-y-2 px-0.5">
       <div className="-rotate-[2.6deg]">
         <SceneBubble tone="mint" title="Sudden Rent Hike?" tail="left" />
       </div>
@@ -395,7 +396,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
 
         {/* -------------------- Page 2 -------------------- */}
         <section className="min-w-full w-full shrink-0 snap-start snap-always flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar">
-          <div className="flex-1 w-full flex flex-col items-center justify-evenly gap-2 py-1.5 min-h-0">
+          <div className="flex-1 w-full flex flex-col items-center justify-evenly gap-2 py-0 min-h-0">
             <h1 className="text-[26px] sm:text-[29px] font-extrabold text-[#0F172A] leading-[1.08] tracking-[-0.025em] text-center max-w-[310px]">
               No Half-Measures. I Want a <span className="text-[#EA580C]">Clean Sweep.</span>
             </h1>
