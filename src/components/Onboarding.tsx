@@ -59,13 +59,17 @@ const WinChatSticker: React.FC = () => (
 /* Full-width comic art with no frame or shadow. The PNG paper tone is
    calibrated to the page background (#F4F1EA), so the art melts straight
    into the warm page. */
-const ComicArt: React.FC<{ src: string; alt: string }> = ({ src, alt }) => (
+const ComicArt: React.FC<{ src: string; alt: string; className?: string }> = ({
+  src,
+  alt,
+  className = 'h-auto w-full',
+}) => (
   <img
     src={src}
     width={1408}
     height={768}
     alt={alt}
-    className="pointer-events-none relative z-10 block h-auto w-full select-none"
+    className={`pointer-events-none relative z-10 block ${className} select-none`}
     draggable={false}
   />
 );
@@ -192,10 +196,12 @@ const Page2Scene: React.FC = () => (
       </div>
     </div>
 
-    {/* Full-width illustration, no frame / shadow, blending into #F4F1EA */}
+    {/* Illustration scaled down proportionally on short viewports so the
+        bubbles, art, and bottom pagination keep clear breathing room. */}
     <ComicArt
       src="/onboarding-page2.png"
       alt="You yell with a burst of orange lightning, knocking a terrified money-grabbing landlord backwards."
+      className="mx-auto h-auto w-full max-h-[25vh] object-contain"
     />
   </div>
 );
@@ -394,7 +400,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
 
         {/* -------------------- Page 2 -------------------- */}
         <section className="min-w-full w-full shrink-0 snap-start snap-always flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar">
-          <div className="flex-1 w-full flex flex-col items-center justify-evenly py-2">
+          <div className="flex-1 w-full flex flex-col items-center justify-evenly gap-2 py-1.5 min-h-0">
             <h1 className="text-[26px] sm:text-[29px] font-extrabold text-[#0F172A] leading-[1.08] tracking-[-0.025em] text-center max-w-[310px]">
               No Half-Measures. I Want a <span className="text-[#EA580C]">Clean Sweep.</span>
             </h1>
