@@ -431,12 +431,22 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
           <span className={`h-2 rounded-full transition-all duration-300 ${step === 3 ? 'w-7 bg-[#EA580C] border border-[#0F172A]' : 'w-2 bg-[#E2E8F0] border border-[#0F172A]/25'}`}></span>
         </div>
 
-        <button
-          onClick={handleNext}
-          className="w-full py-4 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base tracking-[-0.01em] border-2 border-[#0F172A] shadow-[4px_4px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center justify-center gap-2 transition-all duration-150"
-        >
-          <span>{step === 3 ? 'Get Started >' : 'Continue'}</span>
-        </button>
+        <div className="space-y-2">
+          <button
+            onClick={handleNext}
+            className="w-full py-4 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base tracking-[-0.01em] border-2 border-[#0F172A] shadow-[4px_4px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center justify-center gap-2 transition-all duration-150"
+          >
+            <span>{step === 3 ? 'Try It for Free >' : 'Continue'}</span>
+          </button>
+          <p
+            aria-hidden={step !== 3}
+            className={`text-center text-sm font-extrabold text-[#065F46] tracking-[-0.01em] leading-snug transition-opacity duration-200 ${
+              step === 3 ? 'opacity-100' : 'opacity-0 pointer-events-none select-none'
+            }`}
+          >
+            Includes 2 free replies · No sign-up required
+          </p>
+        </div>
       </div>
     </div>
   );

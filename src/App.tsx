@@ -40,7 +40,8 @@ import {
   isValidReplyPayload,
 } from './services/api';
 import { generateMockResponse } from './data/mockResponses';
-import { SUPPORT_EMAIL } from './config';
+import { SUPPORT_EMAIL, PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from './config';
+import { openExternalUrl } from './utils/externalLinks';
 import {
   initPurchases,
   checkProStatus,
@@ -1128,18 +1129,20 @@ export default function App() {
           </button>
           <span className="text-[#0F172A]/20">·</span>
           <a
-            href="./privacy.html"
+            href={PRIVACY_POLICY_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => openExternalUrl(PRIVACY_POLICY_URL, e)}
             className="px-2.5 py-2 rounded-lg hover:bg-white hover:text-[#0F172A] transition-colors"
           >
             Privacy
           </a>
           <span className="text-[#0F172A]/20">·</span>
           <a
-            href="./terms.html"
+            href={TERMS_OF_USE_URL}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => openExternalUrl(TERMS_OF_USE_URL, e)}
             className="px-2.5 py-2 rounded-lg hover:bg-white hover:text-[#0F172A] transition-colors"
           >
             Terms

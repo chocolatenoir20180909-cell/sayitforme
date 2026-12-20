@@ -9,6 +9,8 @@ import {
   Info,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/imageCompressor';
+import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../config';
+import { openExternalUrl } from '../utils/externalLinks';
 import {
   getFallbackOfferings,
   getOfferings,
@@ -419,18 +421,20 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
           <div className="flex justify-center items-center gap-3 text-xs font-bold text-[#0F172A]">
             <a
-              href="./terms.html"
+              href={TERMS_OF_USE_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(TERMS_OF_USE_URL, e)}
               className="inline-flex items-center min-h-[40px] px-1 underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
             >
               Terms of Use
             </a>
             <span className="text-[#475569]">•</span>
             <a
-              href="./privacy.html"
+              href={PRIVACY_POLICY_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(PRIVACY_POLICY_URL, e)}
               className="inline-flex items-center min-h-[40px] px-1 underline decoration-[#EA580C] decoration-2 underline-offset-2 hover:text-[#EA580C]"
             >
               Privacy Policy

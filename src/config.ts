@@ -6,6 +6,17 @@
  */
 export const SUPPORT_EMAIL = 'sayitformesupport@gmail.com';
 
+/* ---- Canonical public URLs for policy pages (opened in the system browser) ---- */
+
+/** Public web origin where the production pages are hosted. */
+export const SITE_ORIGIN = 'https://sayitforme.pages.dev';
+
+/** Absolute URL for the Privacy Policy page. */
+export const PRIVACY_POLICY_URL = `${SITE_ORIGIN}/privacy.html`;
+
+/** Absolute URL for the Terms of Use page. */
+export const TERMS_OF_USE_URL = `${SITE_ORIGIN}/terms.html`;
+
 /* ---- RevenueCat / App Store subscription identifiers ---- */
 
 /** Public iOS SDK key. Falls back to the placeholder when unset. */

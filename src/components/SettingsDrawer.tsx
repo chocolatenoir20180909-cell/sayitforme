@@ -20,7 +20,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import type { SavedScriptItem, SceneType } from '../types';
-import { SUPPORT_EMAIL } from '../config';
+import { SUPPORT_EMAIL, PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../config';
+import { openExternalUrl } from '../utils/externalLinks';
 import type { RestoreStatus } from '../services/purchases';
 
 type RestoreState = 'idle' | 'checking' | RestoreStatus;
@@ -387,9 +388,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </span>
             </div>
             <a
-              href="./privacy.html"
+              href={PRIVACY_POLICY_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(PRIVACY_POLICY_URL, e)}
               className={ROW}
             >
               <span className="flex items-center gap-2.5">
@@ -399,9 +401,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <ChevronRight className="w-4 h-4 text-[#475569] shrink-0" />
             </a>
             <a
-              href="./terms.html"
+              href={TERMS_OF_USE_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => openExternalUrl(TERMS_OF_USE_URL, e)}
               className={`${ROW} border-t-2 border-[#0F172A]/10`}
             >
               <span className="flex items-center gap-2.5">
@@ -480,7 +483,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
           <div className="text-center space-y-1.5 pt-1 pb-2">
             <p className="text-[10px] font-semibold text-[#475569]">
-              SayItForMe v0.1.0 · Local-only storage
+              SayItForMe v1.0.0 · Local-only storage
             </p>
             <p className="text-center text-[10px] leading-relaxed text-[#475569]">
               For communication reference only—not professional, medical, or financial advice. AI
