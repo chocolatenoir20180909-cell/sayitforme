@@ -59,13 +59,17 @@ const WinChatSticker: React.FC = () => (
 /* Full-width comic art with no frame or shadow. The PNG paper tone is
    calibrated to the page background (#F4F1EA), so the art melts straight
    into the warm page. */
-const ComicArt: React.FC<{ src: string; alt: string }> = ({ src, alt }) => (
+const ComicArt: React.FC<{ src: string; alt: string; className?: string }> = ({
+  src,
+  alt,
+  className = 'h-auto w-full',
+}) => (
   <img
     src={src}
     width={1408}
     height={768}
     alt={alt}
-    className="pointer-events-none relative z-10 block h-auto w-full select-none"
+    className={`pointer-events-none relative z-10 block ${className} select-none`}
     draggable={false}
   />
 );
@@ -161,10 +165,13 @@ const SceneBubble: React.FC<SceneBubbleProps> = ({
 
 const Page2Scene: React.FC = () => (
   <div className="relative w-full select-none">
-    {/* Four tilted dopamine bubbles floating above the picture.
-        mt-6 guarantees 24px of hard clearance below the headline; no negative
-        margins are used here. */}
-    <div className="relative z-20 mt-6 grid grid-cols-2 items-start gap-x-2.5 gap-y-2 px-0.5">
+    {/* Four tilted dopamine bubbles are independent HTML elements (not baked
+        into the artwork). A hard 28px top margin keeps them clear of the
+        headline; no negative margins are used anywhere on this page. */}
+    <div
+      className="relative z-20 grid grid-cols-2 items-start gap-x-2.5 gap-y-2 px-0.5"
+      style={{ marginTop: '28px' }}
+    >
       <div className="-rotate-[2.6deg]">
         <SceneBubble tone="mint" title="Sudden Rent Hike?" tail="left" />
       </div>
@@ -194,10 +201,13 @@ const Page2Scene: React.FC = () => (
       </div>
     </div>
 
-    {/* Full-width illustration, no frame / shadow, blending into #F4F1EA */}
+    {/* Full-width illustration, no frame / shadow, blending into #F4F1EA.
+        On short phone viewports it scales down proportionally (max 30vh) so
+        it never crowds the pagination dots. */}
     <ComicArt
       src="/onboarding-page2.png"
       alt="You yell with a burst of orange lightning, knocking a terrified money-grabbing landlord backwards."
+      className="mx-auto h-auto w-full max-h-[30vh] object-contain sm:max-h-none"
     />
   </div>
 );
