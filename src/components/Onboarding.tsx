@@ -207,7 +207,7 @@ const Page2Scene: React.FC = () => (
 const Page3Scene: React.FC = () => (
   <svg
     viewBox="0 0 340 224"
-    className="block w-full h-auto overflow-visible select-none"
+    className="block w-full h-auto max-h-[30vh] overflow-visible select-none"
     role="img"
     aria-label="A bold orange pop-art fist smashing through a tangle of overthinking scribbles, with bright sun-yellow bursts."
   >
@@ -404,12 +404,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
 
         {/* -------------------- Page 3 -------------------- */}
         <section className="min-w-full w-full shrink-0 snap-start snap-always flex flex-col overflow-y-auto overflow-x-hidden no-scrollbar">
-          <div className="flex-1 w-full flex flex-col items-center justify-evenly py-2">
+          <div className="flex-1 w-full flex flex-col items-center justify-evenly gap-2 py-1.5 min-h-0">
             <h1 className="text-[26px] sm:text-[29px] font-extrabold text-[#0F172A] leading-[1.08] tracking-[-0.025em] text-center max-w-[315px]">
               I&apos;m Smashing Every Bit of <span className="text-[#EA580C]">Overthinking.</span>
             </h1>
-            <div className="w-full flex flex-col items-center gap-3">
-              <Page3Scene />
+            <div className="w-full flex flex-col items-center gap-2 sm:gap-3">
+              <div className="w-full flex justify-center">
+                <Page3Scene />
+              </div>
               <div className="inline-flex items-center gap-2.5 bg-[#ECFDF5] border-2 border-[#0F172A] rounded-full px-4 py-2.5 shadow-[3px_3px_0px_#0F172A]">
                 <span className="w-7 h-7 rounded-full bg-[#A7F3D0] border-2 border-[#0F172A] flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-4 h-4 text-[#065F46]" strokeWidth={2.6} />
