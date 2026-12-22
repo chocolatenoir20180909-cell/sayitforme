@@ -345,7 +345,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs font-medium text-[#0F172A] leading-relaxed line-clamp-3 whitespace-pre-wrap">
+                      <p dir="auto" className="text-xs font-medium text-[#0F172A] leading-relaxed line-clamp-3 whitespace-pre-wrap">
                         {item.reply}
                       </p>
                       <div className="flex items-center gap-2">
@@ -458,8 +458,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     <p className="font-extrabold">Reset all local data?</p>
                     <p className="font-semibold mt-1">
                       This clears your saved scripts, the self-logged savings entries you added,
-                      and hidden reports on this device. Your complimentary generation count will
-                      remain unchanged. This cannot be undone.
+                      and hidden reports on this device. Your remaining free replies won&apos;t be affected. This cannot be undone.
                     </p>
                   </div>
                 </div>

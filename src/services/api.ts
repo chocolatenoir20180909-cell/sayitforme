@@ -5,20 +5,28 @@ import {
   ReplyOption,
 } from '../types';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || 'https://sayitforme-worker.sayitforme.workers.dev/api/generate';
+/**
+ * Production backend baked in as a safe default. Vite only exposes variables
+ * prefixed with VITE_, so the build env and Codemagic must use exactly
+ * VITE_API_BASE_URL (not API_BASE_URL) to override this value.
+ */
+export const PRODUCTION_API_BASE_URL =
+  'https://sayitforme-worker.sayitforme.workers.dev/api/generate';
+
+const envApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim();
+export const API_BASE_URL = envApiBaseUrl || PRODUCTION_API_BASE_URL;
 
 /** Hard ceiling for one generation request so a stalled network never spins forever. */
-export const REQUEST_TIMEOUT_MS = 45000;
+export const REQUEST_TIMEOUT_MS = 20000;
 
 export const USER_MESSAGES = {
-  emptyInput: 'Please paste a message or upload a screenshot first.',
-  offline: 'No internet connection. Please check your network and try again.',
-  timeout: 'Request timed out. Your connection seems slow—please try again.',
-  rateLimited: 'Too many requests right now. Please wait a moment and try again.',
-  server: 'Our AI coach hit a temporary snag. Please tap retry—no complimentary generation was used.',
+  emptyInput: 'Paste a message or add a screenshot first.',
+  offline: "You're offline. Check your connection and try again.",
+  timeout: 'That took too long. Check your connection and try again.',
+  rateLimited: 'Too many requests in a row. Give it a minute and try again.',
+  server: "Our AI coach hit a temporary snag. Tap Try Again—you won't lose a free reply.",
   unreadableImage:
-    "We couldn't clearly read the text in that screenshot. Try uploading a sharper crop or pasting the message directly.",
+    "We couldn't read the text in that screenshot. Try a sharper crop or paste the message instead.",
   safety:
     'This request was blocked by our safety filter. Try rephrasing it without sensitive or threatening details.',
 } as const;

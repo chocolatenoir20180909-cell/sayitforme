@@ -20,7 +20,6 @@ import type {
 } from '@revenuecat/purchases-capacitor';
 import {
   PRO_ENTITLEMENT_ID,
-  PRO_FALLBACK_PRICES,
   PRO_PRODUCT_IDS,
   REVENUECAT_IOS_API_KEY,
 } from '../config';
@@ -34,24 +33,35 @@ export type PlanType = 'monthly' | 'yearly';
 export interface PlanOffer {
   planType: PlanType;
   productId: string;
-  /** Store-localized price string, e.g. "$7.99". */
+  /** Store-localized price string for the user's App Store region. Always comes from StoreKit / RevenueCat. */
   priceString: string;
+  /** Numeric store price in the local currency (used only for comparisons and per-month math). */
+  price: number;
+  currencyCode: string;
   /** Short billing period suffix rendered after the price: "mo" or "yr". */
   periodShort: 'mo' | 'yr';
-  /** Monthly equivalent shown under the annual plan, e.g. "$3.33". */
+  /** Monthly equivalent shown under the annual plan, derived from the live store price. */
   perMonthString: string;
-  /** True when this row uses the bundled fallback instead of live store data. */
-  isFallback: boolean;
-  /** RevenueCat package ready for purchasePackage(); null in fallback / web mode. */
-  package: PurchasesPackage | null;
+  /** RevenueCat package ready for purchasePackage(). */
+  package: PurchasesPackage;
 }
 
-export interface PaywallOfferings {
+export interface ReadyOfferings {
+  status: 'ready';
   monthly: PlanOffer;
   yearly: PlanOffer;
-  /** "store" only when both plans were resolved from the live offering. */
-  source: 'store' | 'fallback';
+  /** Annual savings percentage computed from live prices, when both plans are available. */
+  savingsPercent: number | null;
 }
+
+export interface UnavailableOfferings {
+  status: 'unavailable';
+  message: string;
+  /** True when the failure may clear on retry; false when store pricing is unavailable on this platform. */
+  retryable: boolean;
+}
+
+export type OfferingsResult = ReadyOfferings | UnavailableOfferings;
 
 export type PurchaseStatus = 'purchased' | 'cancelled' | 'preview' | 'unavailable' | 'error';
 
@@ -86,6 +96,16 @@ export const RESTORE_MESSAGES = {
   none: 'No active subscription found.',
   unavailable: "Couldn't connect to the App Store. Please try again in a moment.",
   failed: "Couldn't restore purchases right now. Please try again.",
+} as const;
+
+export const OFFERINGS_MESSAGES = {
+  webOnly:
+    'Subscription plans are available in the SayItForMe iOS app. Open the app on your iPhone to see local App Store pricing.',
+  loadFailed: "Couldn't load App Store prices. Check your connection and try again.",
+  noPlans:
+    "Subscription plans aren't available in the App Store right now. Please try again in a moment.",
+  incomplete:
+    "We couldn't load both subscription plans from the App Store. Please try again in a moment.",
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -212,11 +232,15 @@ export function initPurchases(): Promise<boolean> {
 
   configurePromise = (async () => {
     const rc = await loadRevenueCat();
-    if (!rc) return false;
+    if (!rc) {
+      configurePromise = null;
+      return false;
+    }
 
     const apiKey = REVENUECAT_IOS_API_KEY;
     if (!apiKey) {
       console.warn('[purchases] Missing VITE_REVENUECAT_IOS_KEY; purchases stay unavailable.');
+      configurePromise = null;
       return false;
     }
 
@@ -236,6 +260,8 @@ export function initPurchases(): Promise<boolean> {
       return true;
     } catch (error) {
       configured = false;
+      // Let a later "Try Again" re-attempt configuration instead of caching the failure.
+      configurePromise = null;
       console.warn('[purchases] RevenueCat could not be configured.', error);
       return false;
     }
@@ -266,28 +292,8 @@ export async function checkProStatus(): Promise<boolean> {
 /*  Offerings                                                          */
 /* ------------------------------------------------------------------ */
 
-export function getFallbackOfferings(): PaywallOfferings {
-  return {
-    monthly: {
-      planType: 'monthly',
-      productId: PRO_PRODUCT_IDS.monthly,
-      priceString: PRO_FALLBACK_PRICES.monthly.priceString,
-      periodShort: 'mo',
-      perMonthString: PRO_FALLBACK_PRICES.monthly.perMonthString,
-      isFallback: true,
-      package: null,
-    },
-    yearly: {
-      planType: 'yearly',
-      productId: PRO_PRODUCT_IDS.yearly,
-      priceString: PRO_FALLBACK_PRICES.yearly.priceString,
-      periodShort: 'yr',
-      perMonthString: PRO_FALLBACK_PRICES.yearly.perMonthString,
-      isFallback: true,
-      package: null,
-    },
-    source: 'fallback',
-  };
+function unavailableOfferings(message: string, retryable: boolean): UnavailableOfferings {
+  return { status: 'unavailable', message, retryable };
 }
 
 function findPackage(offering: PurchasesOffering | null, planType: PlanType): PurchasesPackage | null {
@@ -305,70 +311,91 @@ function findPackage(offering: PurchasesOffering | null, planType: PlanType): Pu
   );
 }
 
-function formatPerMonth(product: PurchasesStoreProduct | undefined): string {
-  const fallback = PRO_FALLBACK_PRICES.yearly.perMonthString;
-  if (!product || !Number.isFinite(product.price) || product.price <= 0) return fallback;
+function formatPerMonth(product: PurchasesStoreProduct, currencyCode: string): string | null {
+  if (!Number.isFinite(product.price) || product.price <= 0) return null;
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',
-      currency: product.currencyCode || 'USD',
+      currency: currencyCode,
       maximumFractionDigits: 2,
     }).format(product.price / 12);
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-function offerFromPackage(planType: PlanType, pkg: PurchasesPackage): PlanOffer {
-  const product = pkg.product;
-  const fallback = PRO_FALLBACK_PRICES[planType];
-  const priceString = (product?.priceString || '').trim() || fallback.priceString;
+/** Builds a plan row strictly from live StoreKit data. Returns null if any field is missing. */
+function offerFromPackage(planType: PlanType, pkg: PurchasesPackage): PlanOffer | null {
+  const product = pkg?.product;
+  const priceString = (product?.priceString || '').trim();
+  const currencyCode = (product?.currencyCode || '').trim();
+  const price = product?.price;
+
+  if (!priceString || !currencyCode || !Number.isFinite(price) || price <= 0) {
+    return null;
+  }
+
+  const perMonthString =
+    planType === 'monthly' ? priceString : formatPerMonth(product, currencyCode);
+  if (!perMonthString) return null;
 
   return {
     planType,
     productId: product?.identifier || PRO_PRODUCT_IDS[planType],
     priceString,
+    price,
+    currencyCode,
     periodShort: planType === 'monthly' ? 'mo' : 'yr',
-    perMonthString: planType === 'monthly' ? priceString : formatPerMonth(product),
-    isFallback: false,
+    perMonthString,
     package: pkg,
   };
 }
 
 /**
- * Pulls the live monthly / yearly prices from the RevenueCat offering.
- * Falls back to the bundled $7.99/mo and $39.99/yr rows on the web, when the
- * offering is incomplete, or when the store request fails.
+ * Loads live monthly / yearly prices from RevenueCat (StoreKit-localized).
+ * No hardcoded prices are ever shown: if the store cannot be reached, has no
+ * active offering, or is missing either plan, the caller receives a clear,
+ * retryable error instead of a fake number.
  */
-export async function getOfferings(): Promise<PaywallOfferings> {
-  const fallback = getFallbackOfferings();
-  if (!isNativePurchasesAvailable()) return fallback;
+export async function getOfferings(): Promise<OfferingsResult> {
+  if (!isNativePurchasesAvailable()) {
+    return unavailableOfferings(OFFERINGS_MESSAGES.webOnly, false);
+  }
 
   try {
     const ready = await initPurchases();
     const rc = await loadRevenueCat();
-    if (!ready || !rc || !configured) return fallback;
+    if (!ready || !rc || !configured) {
+      return unavailableOfferings(OFFERINGS_MESSAGES.loadFailed, true);
+    }
 
     const offerings = await rc.Purchases.getOfferings();
     const current =
       offerings.current ??
       (offerings.all ? Object.values(offerings.all)[0] ?? null : null);
-    if (!current) return fallback;
+    if (!current) {
+      return unavailableOfferings(OFFERINGS_MESSAGES.noPlans, true);
+    }
 
     const monthlyPackage = findPackage(current, 'monthly');
     const yearlyPackage = findPackage(current, 'yearly');
+    const monthly = monthlyPackage ? offerFromPackage('monthly', monthlyPackage) : null;
+    const yearly = yearlyPackage ? offerFromPackage('yearly', yearlyPackage) : null;
 
-    const monthly = monthlyPackage ? offerFromPackage('monthly', monthlyPackage) : fallback.monthly;
-    const yearly = yearlyPackage ? offerFromPackage('yearly', yearlyPackage) : fallback.yearly;
+    if (!monthly || !yearly) {
+      return unavailableOfferings(OFFERINGS_MESSAGES.incomplete, true);
+    }
 
+    const rawSavings = Math.round((1 - yearly.price / (monthly.price * 12)) * 100);
     return {
+      status: 'ready',
       monthly,
       yearly,
-      source: monthlyPackage && yearlyPackage ? 'store' : 'fallback',
+      savingsPercent: rawSavings > 0 ? rawSavings : null,
     };
   } catch (error) {
-    console.warn('[purchases] Offerings unavailable; using local fallback prices.', error);
-    return fallback;
+    console.warn('[purchases] Failed to load live App Store offerings.', error);
+    return unavailableOfferings(OFFERINGS_MESSAGES.loadFailed, true);
   }
 }
 
@@ -476,6 +503,13 @@ export async function purchasePackage(planType: PlanType): Promise<PurchaseResul
     }
 
     const offerings = await getOfferings();
+    if (offerings.status !== 'ready') {
+      return {
+        status: 'unavailable',
+        isPro: getProStatus(),
+        message: offerings.message,
+      };
+    }
     const pkg = offerings[planType].package;
     if (!pkg) {
       return {
@@ -492,7 +526,7 @@ export async function purchasePackage(planType: PlanType): Promise<PurchaseResul
         return {
           status: 'purchased',
           isPro: true,
-          message: 'Pro unlocked — unlimited tactics and follow-ups.',
+          message: 'Pro unlocked — unlimited replies and follow-ups.',
         };
       }
 
@@ -502,7 +536,7 @@ export async function purchasePackage(planType: PlanType): Promise<PurchaseResul
         return {
           status: 'purchased',
           isPro: true,
-          message: 'Pro unlocked — unlimited tactics and follow-ups.',
+          message: 'Pro unlocked — unlimited replies and follow-ups.',
         };
       }
 

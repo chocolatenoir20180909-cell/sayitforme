@@ -7,18 +7,19 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  RefreshCw,
 } from 'lucide-react';
 import { triggerHaptic } from '../utils/imageCompressor';
 import { PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from '../config';
 import { openExternalUrl } from '../utils/externalLinks';
 import {
-  getFallbackOfferings,
   getOfferings,
   purchasePackage,
   restorePurchases,
+  OFFERINGS_MESSAGES,
   RESTORE_MESSAGES,
 } from '../services/purchases';
-import type { PaywallOfferings, RestoreStatus } from '../services/purchases';
+import type { OfferingsResult, RestoreStatus } from '../services/purchases';
 
 type RestoreState = 'idle' | 'checking' | RestoreStatus;
 type PurchaseState = 'idle' | 'purchasing';
@@ -47,11 +48,18 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
   const [restoreMessage, setRestoreMessage] = useState('');
   const [purchaseState, setPurchaseState] = useState<PurchaseState>('idle');
   const [purchaseNotice, setPurchaseNotice] = useState<PurchaseNotice | null>(null);
-  const [offerings, setOfferings] = useState<PaywallOfferings>(() => getFallbackOfferings());
+  const [offeringsResult, setOfferingsResult] = useState<OfferingsResult | null>(null);
+  const [offeringsReloadKey, setOfferingsReloadKey] = useState(0);
 
+  const offerings = offeringsResult?.status === 'ready' ? offeringsResult : null;
+  const offeringsError = offeringsResult?.status === 'unavailable' ? offeringsResult : null;
+  const isLoadingOfferings = isOpen && offeringsResult === null;
   const isPurchasing = purchaseState === 'purchasing';
   const isRestoring = restoreState === 'checking';
   const isBusy = isPurchasing || isRestoring;
+  /* Web preview (no native StoreKit) keeps its clearly labeled local unlock; native requires live prices. */
+  const isWebPreview = offeringsError !== null && !offeringsError.retryable;
+  const canPurchase = Boolean(offerings) || isWebPreview;
 
   /* Reset transient flow state whenever the sheet closes. */
   useEffect(() => {
@@ -60,29 +68,43 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
       setRestoreMessage('');
       setPurchaseState('idle');
       setPurchaseNotice(null);
+      setOfferingsResult(null);
     }
   }, [isOpen]);
 
-  /* Pull live App Store prices on open; falls back silently on web / offline. */
+  /* Pull live StoreKit / RevenueCat prices on every open and on explicit retry. */
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
+    setOfferingsResult(null);
     getOfferings()
       .then((next) => {
-        if (!cancelled) setOfferings(next);
+        if (!cancelled) setOfferingsResult(next);
       })
       .catch(() => {
-        /* getOfferings never rejects, but stay safe if it ever does. */
+        if (!cancelled) {
+          setOfferingsResult({
+            status: 'unavailable',
+            message: OFFERINGS_MESSAGES.loadFailed,
+            retryable: true,
+          });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, offeringsReloadKey]);
 
   if (!isOpen) return null;
 
+  const handleRetryOfferings = () => {
+    if (isBusy || isLoadingOfferings) return;
+    setOfferingsResult(null);
+    setOfferingsReloadKey((key) => key + 1);
+  };
+
   const handlePurchase = async () => {
-    if (isBusy) return;
+    if (isBusy || !canPurchase) return;
     triggerHaptic();
     setPurchaseNotice(null);
     setRestoreState('idle');
@@ -219,116 +241,188 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </h2>
           <p className="text-xs text-[#57534E]">
             {freeTriesLeft > 0
-              ? `You have ${freeTriesLeft} complimentary generation${freeTriesLeft === 1 ? '' : 's'} left — or unlock unlimited access with SayItForMe Pro.`
-              : 'You have 0 complimentary generations left — unlock unlimited access with SayItForMe Pro.'}
+              ? `You have ${freeTriesLeft} free ${freeTriesLeft === 1 ? 'reply' : 'replies'} left — or go unlimited with SayItForMe Pro.`
+              : "You're out of free replies — go unlimited with SayItForMe Pro."}
           </p>
         </div>
 
-        {/* 4 Value Checkpoints */}
+        {/* 5 Value Checkpoints */}
         <div className="space-y-2.5 mb-6 bg-white border-2 border-[#0F172A] rounded-2xl p-4 text-xs shadow-[3px_3px_0px_#0F172A]">
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>Unlimited custom replies &amp; multi-turn follow-ups</span>
+            <span>Replies in any language you type (100+)</span>
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>Full 3-tone strategy matrix (Polite, Firm, Assertive)</span>
+            <span>Unlimited replies and multi-turn follow-ups</span>
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>On-device screenshot compression (never stored on a server)</span>
+            <span>All three tones: Polite, Firm, and Assertive</span>
           </div>
           <div className="flex items-center gap-2 text-[#0F172A] font-medium">
             <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
-            <span>All 4 high-stakes negotiation scenes unlocked</span>
+            <span>Screenshots are compressed on your device and never stored</span>
+          </div>
+          <div className="flex items-center gap-2 text-[#0F172A] font-medium">
+            <Check className="w-4 h-4 text-[#065F46] stroke-[2.5] shrink-0" />
+            <span>All four negotiation scenes unlocked</span>
           </div>
         </div>
 
         {/* Objective Scenario Examples (no fabricated reviews) */}
         <div className="mb-6 space-y-2">
           <div className="text-[11px] font-extrabold text-[#475569] uppercase tracking-wider text-center">
-            Real Scenarios Covered
+            Scenarios You Can Handle
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-white border-2 border-[#0F172A] rounded-xl p-3 text-xs shadow-[2px_2px_0px_#0F172A] flex flex-col">
               <div className="font-extrabold text-[#0F172A] text-sm mb-1">Rent &amp; Marketplace</div>
               <p className="text-[#475569] leading-relaxed">
-                Push back on unfair deposit deductions, sudden rent hikes, or lowball buyers.
+                Push back on unfair deposit deductions, rent hikes, or lowball offers.
               </p>
             </div>
             <div className="bg-white border-2 border-[#0F172A] rounded-xl p-3 text-xs shadow-[2px_2px_0px_#0F172A] flex flex-col">
               <div className="font-extrabold text-[#0F172A] text-sm mb-1">Refunds &amp; Work</div>
               <p className="text-[#475569] leading-relaxed">
-                Push back on billing disputes and set firm boundaries on overtime.
+                Challenge questionable charges and set clear limits on after-hours requests.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Pricing Options — store-localized prices with bundled fallback */}
+        {/* Pricing Options — live StoreKit / RevenueCat localized prices only (no hardcoded fallback) */}
         <div className="space-y-4 mb-6">
-          {/* Option 1: Annual Plan (Default Highlighted) */}
-          <button
-            type="button"
-            onClick={() => setSelectedPlan('annual')}
-            disabled={isBusy}
-            aria-pressed={selectedPlan === 'annual'}
-            className={`relative w-full text-left rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] disabled:cursor-wait ${
-              selectedPlan === 'annual'
-                ? 'bg-[#FACC15] text-[#0F172A] shadow-[3px_3px_0px_#0F172A]'
-                : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
-            }`}
-          >
-            <div className="absolute -top-3 right-4 bg-[#EA580C] border-2 border-[#0F172A] text-white font-extrabold text-[10px] uppercase px-2.5 py-0.5 rounded-full">
-              Best Value • SAVE 58%
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-extrabold text-[#0F172A] text-base">Annual Plan</div>
-                <div className={`text-xs mt-0.5 ${selectedPlan === 'annual' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
-                  Just {offerings.yearly.perMonthString}/mo · billed annually
+          {isLoadingOfferings && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="space-y-4"
+            >
+              <div className="rounded-2xl p-4 border-2 border-dashed border-[#0F172A]/25 bg-white/70 animate-pulse">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="h-4 w-24 rounded bg-[#0F172A]/10" />
+                    <div className="h-3 w-40 rounded bg-[#0F172A]/10" />
+                  </div>
+                  <div className="h-5 w-16 rounded bg-[#0F172A]/10" />
                 </div>
               </div>
-              <div className="text-right shrink-0">
-                <div className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap">
-                  {offerings.yearly.priceString}
-                  <span className={`text-xs font-semibold ${selectedPlan === 'annual' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>
-                    /{offerings.yearly.periodShort}
-                  </span>
+              <div className="rounded-2xl p-4 border-2 border-dashed border-[#0F172A]/25 bg-white/70 animate-pulse">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <div className="h-4 w-24 rounded bg-[#0F172A]/10" />
+                    <div className="h-3 w-20 rounded bg-[#0F172A]/10" />
+                  </div>
+                  <div className="h-5 w-14 rounded bg-[#0F172A]/10" />
                 </div>
               </div>
+              <p className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-[#57534E]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Loading prices from the App Store...</span>
+              </p>
             </div>
-          </button>
+          )}
 
-          {/* Option 2: Monthly Plan */}
-          <button
-            type="button"
-            onClick={() => setSelectedPlan('monthly')}
-            disabled={isBusy}
-            aria-pressed={selectedPlan === 'monthly'}
-            className={`w-full text-left rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] disabled:cursor-wait ${
-              selectedPlan === 'monthly'
-                ? 'bg-[#FACC15] text-[#0F172A] shadow-[3px_3px_0px_#0F172A]'
-                : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-extrabold text-[#0F172A] text-base">Monthly Plan</div>
-                <div className={`text-xs mt-0.5 ${selectedPlan === 'monthly' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
-                  Cancel anytime
-                </div>
+          {offeringsError && (
+            <div
+              role={offeringsError.retryable ? 'alert' : 'status'}
+              className={`rounded-2xl border-2 border-[#0F172A] p-4 text-center space-y-3 shadow-[3px_3px_0px_#0F172A] ${
+                offeringsError.retryable
+                  ? 'bg-[#FFEDD5] text-[#9A3412]'
+                  : 'bg-white text-[#0F172A]'
+              }`}
+            >
+              <div className="flex items-start justify-center gap-2 text-xs font-bold leading-relaxed">
+                {offeringsError.retryable ? (
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-px" />
+                ) : (
+                  <Info className="w-4 h-4 shrink-0 mt-px text-[#EA580C]" />
+                )}
+                <span>{offeringsError.message}</span>
               </div>
-              <div className="text-right shrink-0">
-                <div className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap">
-                  {offerings.monthly.priceString}
-                  <span className={`text-xs font-semibold ${selectedPlan === 'monthly' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>
-                    /{offerings.monthly.periodShort}
-                  </span>
-                </div>
-              </div>
+              {offeringsError.retryable && (
+                <button
+                  type="button"
+                  onClick={handleRetryOfferings}
+                  disabled={isBusy || isLoadingOfferings}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-white text-[#0F172A] text-xs font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-wait disabled:active:translate-x-0 disabled:active:translate-y-0 disabled:active:shadow-[2px_2px_0px_#0F172A]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Try Again</span>
+                </button>
+              )}
             </div>
-          </button>
+          )}
+
+          {offerings && (
+            <>
+              {/* Option 1: Annual Plan (Default Highlighted) */}
+              <button
+                type="button"
+                onClick={() => setSelectedPlan('annual')}
+                disabled={isBusy}
+                aria-pressed={selectedPlan === 'annual'}
+                className={`relative w-full text-left rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] disabled:cursor-wait ${
+                  selectedPlan === 'annual'
+                    ? 'bg-[#FACC15] text-[#0F172A] shadow-[3px_3px_0px_#0F172A]'
+                    : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
+                }`}
+              >
+                {offerings.savingsPercent !== null && (
+                  <div className="absolute -top-3 right-4 bg-[#EA580C] border-2 border-[#0F172A] text-white font-extrabold text-[10px] uppercase px-2.5 py-0.5 rounded-full">
+                    Best Value • Save {offerings.savingsPercent}%
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-[#0F172A] text-base">Annual Plan</div>
+                    <div className={`text-xs mt-0.5 ${selectedPlan === 'annual' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
+                      Just {offerings.yearly.perMonthString}/mo · billed annually
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap">
+                      {offerings.yearly.priceString}
+                      <span className={`text-xs font-semibold ${selectedPlan === 'annual' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>
+                        /{offerings.yearly.periodShort}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+
+              {/* Option 2: Monthly Plan */}
+              <button
+                type="button"
+                onClick={() => setSelectedPlan('monthly')}
+                disabled={isBusy}
+                aria-pressed={selectedPlan === 'monthly'}
+                className={`w-full text-left rounded-2xl p-4 cursor-pointer transition-all border-2 border-[#0F172A] disabled:cursor-wait ${
+                  selectedPlan === 'monthly'
+                    ? 'bg-[#FACC15] text-[#0F172A] shadow-[3px_3px_0px_#0F172A]'
+                    : 'bg-white text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FEF9C3]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-[#0F172A] text-base">Monthly Plan</div>
+                    <div className={`text-xs mt-0.5 ${selectedPlan === 'monthly' ? 'text-[#0F172A]/80 font-semibold' : 'text-[#475569]'}`}>
+                      Cancel anytime
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap">
+                      {offerings.monthly.priceString}
+                      <span className={`text-xs font-semibold ${selectedPlan === 'monthly' ? 'text-[#0F172A]/70' : 'text-[#475569]'}`}>
+                        /{offerings.monthly.periodShort}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            </>
+          )}
         </div>
 
         {/* Action Button + inline purchase notice */}
@@ -336,19 +430,28 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           <button
             type="button"
             onClick={handlePurchase}
-            disabled={isBusy}
+            disabled={isBusy || !canPurchase}
             aria-busy={isPurchasing}
-            className="w-full min-h-[56px] px-4 py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150 inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-wait disabled:active:translate-x-0 disabled:active:translate-y-0 disabled:active:shadow-[3px_3px_0px_#0F172A]"
+            className="w-full min-h-[56px] px-4 py-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-extrabold text-base border-2 border-[#0F172A] shadow-[3px_3px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all duration-150 inline-flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed disabled:hover:bg-[#EA580C] disabled:active:translate-x-0 disabled:active:translate-y-0 disabled:active:shadow-[3px_3px_0px_#0F172A]"
           >
             {isPurchasing ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin shrink-0" />
                 <span>Processing Purchase...</span>
               </>
-            ) : (
+            ) : isLoadingOfferings ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                <span>Loading Store Prices...</span>
+              </>
+            ) : isWebPreview ? (
+              <span>Unlock Pro in Web Preview</span>
+            ) : offerings ? (
               <span>
                 {selectedPlan === 'annual' ? 'Subscribe Now' : 'Unlock Pro Access Now'}
               </span>
+            ) : (
+              <span>Store Prices Unavailable</span>
             )}
           </button>
 

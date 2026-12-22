@@ -289,11 +289,11 @@ await test('TypeError: Failed to fetch maps to the no-internet message', async (
   restoreFetch();
 });
 
-/* ---------------- 4. 45s timeout ---------------- */
+/* ---------------- 4. 20s timeout ---------------- */
 
-await test('request aborts at exactly 45,000 ms and shows the timeout message', async () => {
-  assert.equal(api.REQUEST_TIMEOUT_MS, 45000);
-  assert.equal(api.REQUEST_TIMEOUT_MS, 45 * 1000);
+await test('request aborts at exactly 20,000 ms and shows the timeout message', async () => {
+  assert.equal(api.REQUEST_TIMEOUT_MS, 20000);
+  assert.equal(api.REQUEST_TIMEOUT_MS, 20 * 1000);
 
   online = true;
   const observedDelays = [];
@@ -313,7 +313,7 @@ await test('request aborts at exactly 45,000 ms and shows the timeout message', 
 
   try {
     await expectApiError(api.generateResponse(TEXT_PAYLOAD), 'timeout', api.USER_MESSAGES.timeout);
-    assert.deepEqual(observedDelays, [45000]);
+    assert.deepEqual(observedDelays, [20000]);
   } finally {
     globalThis.setTimeout = originalSetTimeout;
     restoreFetch();
@@ -520,10 +520,28 @@ await test('production build points to the Cloudflare Worker, with no test hosts
   }
   const apiSrc = readFileSync(join(root, 'src/services/api.ts'), 'utf8');
   assert.ok(apiSrc.includes('https://sayitforme-worker.sayitforme.workers.dev/api/generate'));
+  assert.ok(apiSrc.includes('PRODUCTION_API_BASE_URL'));
 
   const envText = readFileSync(join(root, '.env'), 'utf8');
   assert.ok(envText.includes('VITE_API_BASE_URL=https://sayitforme-worker.sayitforme.workers.dev/api/generate'));
-  assert.ok(envText.includes('VITE_USE_REAL_API=true'));
+
+  // Production/TestFlight builds must never silently switch to static mock replies.
+  const appSrc = readFileSync(join(root, 'src/App.tsx'), 'utf8');
+  assert.ok(!/\bfrom\s+['"]\.\/data\/mockResponses['"]/.test(appSrc), 'no static mock import in App.tsx');
+  assert.ok(appSrc.includes("import.meta.env.DEV && import.meta.env.VITE_USE_LOCAL_MOCK === 'true'"));
+});
+
+await test('store prices come from RevenueCat only (no hardcoded fallback prices)', async () => {
+  const purchasesSrc = readFileSync(join(root, 'src/services/purchases.ts'), 'utf8');
+  const configSrc = readFileSync(join(root, 'src/config.ts'), 'utf8');
+  const paywallSrc = readFileSync(join(root, 'src/components/PaywallModal.tsx'), 'utf8');
+  for (const src of [purchasesSrc, configSrc, paywallSrc]) {
+    assert.ok(!/PRO_FALLBACK_PRICES|getFallbackOfferings/.test(src), 'fallback price table must be gone');
+    assert.ok(!/\$7\.99|\$39\.99|SAVE 58%/.test(src), 'hardcoded price copy must be gone');
+  }
+  assert.ok(paywallSrc.includes('getOfferings()'));
+  assert.ok(paywallSrc.includes('handleRetryOfferings'));
+  assert.ok(purchasesSrc.includes("status: 'unavailable'"));
 });
 
 await test('user-facing copy has no banned terms or technical jargon', async () => {

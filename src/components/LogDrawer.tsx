@@ -259,7 +259,7 @@ export const LogDrawer: React.FC<LogDrawerProps> = ({
               {/* Manual Add Input */}
               <form onSubmit={handleAdd} className={`${CARD} p-4 space-y-3`}>
                 <label className="block text-xs font-extrabold text-[#0F172A]">
-                  Log a Negotiation Win You Noticed ($)
+                  Log What You Saved ($)
                 </label>
 
                 {/* Scene for this ledger row */}
@@ -392,7 +392,7 @@ export const LogDrawer: React.FC<LogDrawerProps> = ({
                 <div className="min-w-0">
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#475569]">
                     {isFiltered ? `${totals.label} Subtotal` : 'Self-Logged Savings'} · {totals.wins}{' '}
-                    you logged
+                    {totals.wins === 1 ? 'win' : 'wins'} logged
                   </div>
                   <div className="text-2xl font-extrabold text-[#065F46] mt-0.5">
                     ${totals.amount.toLocaleString()}
@@ -509,7 +509,7 @@ export const LogDrawer: React.FC<LogDrawerProps> = ({
                           <span>{item.tag}</span>
                         </div>
 
-                        <p className="text-sm leading-relaxed text-[#0F172A] whitespace-pre-wrap">
+                        <p dir="auto" className="text-sm leading-relaxed text-[#0F172A] whitespace-pre-wrap">
                           {item.reply}
                         </p>
 

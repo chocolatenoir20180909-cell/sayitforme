@@ -39,7 +39,6 @@ import {
   USER_MESSAGES,
   isValidReplyPayload,
 } from './services/api';
-import { generateMockResponse } from './data/mockResponses';
 import { SUPPORT_EMAIL, PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from './config';
 import { openExternalUrl } from './utils/externalLinks';
 import {
@@ -76,8 +75,13 @@ const STORAGE_KEYS = {
   REPORTED: 'sayitforme_reported_keys',
 } as const;
 
-/** Flip to true (or set VITE_USE_REAL_API=true) to try the Cloudflare Worker first. */
-const USE_REAL_API = import.meta.env.VITE_USE_REAL_API === 'true';
+/**
+ * Dev-only sample mode. Production and TestFlight builds always call the real
+ * Cloudflare Worker, even if Vite env vars are missing, so a static sample can
+ * never silently replace live AI output.
+ */
+const USE_LOCAL_MOCK =
+  import.meta.env.DEV && import.meta.env.VITE_USE_LOCAL_MOCK === 'true';
 
 const SCENE_META: Record<SceneType, { label: string; emoji: string }> = {
   rent: { label: 'Rent', emoji: '🏠' },
@@ -307,14 +311,16 @@ function getInitialState(): InitialState {
 
 /**
  * Live mode: every failure is surfaced to the user (friendly English notice) and
- * NEVER consumes a free try, because tries are only deducted after a valid reply.
- * Offline build only (VITE_USE_REAL_API !== 'true'): use the bundled local engine.
+ * NEVER consumes a free reply, because replies are only deducted after a valid
+ * AI response. The bundled sample engine is opt-in for local development only
+ * (VITE_USE_LOCAL_MOCK=true in dev); production always hits the real Worker.
  */
 async function requestStrategies(payload: GenerateRequestBody): Promise<GenerateResponseBody> {
-  if (USE_REAL_API) {
-    return generateResponse(payload);
+  if (USE_LOCAL_MOCK) {
+    const { generateMockResponse } = await import('./data/mockResponses');
+    return generateMockResponse(payload);
   }
-  return generateMockResponse(payload);
+  return generateResponse(payload);
 }
 
 /** Turns any thrown value into a calm, user-facing sentence. */
@@ -425,7 +431,7 @@ const ReportModal: FC<{
           <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#475569]">
             {target.optionId} · {target.strategy}
           </div>
-          <p className="text-xs text-[#0F172A] leading-relaxed max-h-24 overflow-y-auto">{target.reply}</p>
+          <p dir="auto" className="text-xs text-[#0F172A] leading-relaxed max-h-24 overflow-y-auto">{target.reply}</p>
         </div>
 
         <div className="space-y-2">
@@ -601,7 +607,6 @@ export default function App() {
   const [followUpError, setFollowUpError] = useState<InlineNotice | null>(null);
 
   const copyTimer = useRef<number | null>(null);
-  const resultsTopRef = useRef<HTMLDivElement | null>(null);
   const followUpFileRef = useRef<HTMLInputElement | null>(null);
   // Synchronous guards: state updates are async, so double-taps in the same
   // frame could otherwise fire two paid requests before the button re-renders.
@@ -668,7 +673,7 @@ export default function App() {
     if (notice) {
       showToast(notice, 'info');
     } else {
-      showToast('Pro unlocked — unlimited tactics and follow-ups.', 'success');
+      showToast('Pro unlocked — unlimited replies and follow-ups.', 'success');
     }
   };
 
@@ -852,8 +857,8 @@ export default function App() {
       setActiveReceiptKey(null);
       setCustomAmount('');
       setCopiedKey(null);
-      showToast(`Round ${nextRound.roundNumber} tactics ready.`, 'success');
-      resultsTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`Round ${nextRound.roundNumber} is ready.`, 'success');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       // Same protection as the first round: the draft and screenshot stay in place,
       // a friendly notice appears with a Try Again action, and the free try is untouched.
@@ -887,13 +892,19 @@ export default function App() {
   };
 
   const handleStartNewNegotiation = () => {
+    // Full reset: clears the draft and uploaded image. The separate Home button
+    // in the results header only navigates back, keeping the draft for edits.
     setRounds([]);
     setActiveReceiptKey(null);
+    setCustomAmount('');
+    setCopiedKey(null);
     setFollowUpOpen(false);
     setFollowUpText('');
     setFollowUpImage(undefined);
     setFollowUpError(null);
     setGenerateNotice(null);
+    setUserInputText('');
+    setImageBase64(undefined);
     setView('workbench');
     window.scrollTo({ top: 0 });
   };
@@ -1074,7 +1085,7 @@ export default function App() {
     setActiveReceiptKey(null);
     setGenerateNotice(null);
     triggerHaptic();
-    showToast('Local data cleared — saved scripts, tracker, and hidden reports removed.', 'success');
+    showToast('Local data cleared — saved scripts, savings log, and reported replies removed.', 'success');
   };
 
   const handleReplayOnboarding = () => {
@@ -1173,44 +1184,50 @@ export default function App() {
     const attemptsLeft = user.freeTriesLeft;
 
     return (
-      <div ref={resultsTopRef} className="flex-1 flex flex-col gap-4 pb-4">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <button
-            onClick={() => {
-              setView('workbench');
-              window.scrollTo({ top: 0 });
-            }}
-            className={HOME_BTN}
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Home</span>
-          </button>
+      <div className="flex-1 flex flex-col pb-4">
+        {/* Pinned navigation: stays below the safe area while content scrolls under it */}
+        <header
+          className="sticky top-0 z-40 -mx-3 sm:-mx-5 px-3 sm:px-5 pb-4 bg-paper"
+          style={{ paddingTop: 'calc(env(safe-area-inset-top) + 12px)' }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <button
+              onClick={() => {
+                setView('workbench');
+                window.scrollTo({ top: 0 });
+              }}
+              className={HOME_BTN}
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Home</span>
+            </button>
 
-          <div className="text-center min-w-0">
-            <div className="text-sm font-extrabold text-[#0F172A]">Your 3 Tactics</div>
-            <div className="text-[10px] font-semibold text-[#475569] truncate">
-              {SCENE_META[displayScene].emoji} {SCENE_META[displayScene].label} ·{' '}
-              {TONE_META[displayTone].label} tone
+            <div className="text-center min-w-0">
+              <div className="text-sm font-extrabold text-[#0F172A]">Your 3 Replies</div>
+              <div className="text-[10px] font-semibold text-[#475569] truncate">
+                {SCENE_META[displayScene].emoji} {SCENE_META[displayScene].label} ·{' '}
+                {TONE_META[displayTone].label} tone
+              </div>
             </div>
+
+            <button
+              onClick={() => openLog('savings')}
+              className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
+              title="Open your logged savings"
+              aria-label="Open your logged savings"
+            >
+              <DollarSign className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>{tracker.totalSaved}</span>
+            </button>
           </div>
+        </header>
 
-          <button
-            onClick={() => openLog('savings')}
-            className="inline-flex items-center gap-1 px-3 min-h-[44px] rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
-            title="Open your self-logged savings"
-            aria-label="Open your self-logged savings tracker"
-          >
-            <DollarSign className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>{tracker.totalSaved}</span>
-          </button>
-        </div>
-
-        {/* Privacy strip: wraps cleanly on narrow phones, never truncates */}
-        <div className="flex items-center justify-center gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-2xl py-2 px-3 text-[11px] font-semibold text-[#065F46] text-center shadow-[2px_2px_0px_#0F172A]">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#065F46] shrink-0" />
-          <span className="leading-snug">Compressed on-device • Never stored in the cloud</span>
-        </div>
+        <div className="flex-1 flex flex-col gap-4">
+          {/* Privacy strip: wraps cleanly on narrow phones, never truncates */}
+          <div className="flex items-center justify-center gap-2 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-2xl py-2 px-3 text-[11px] font-semibold text-[#065F46] text-center shadow-[2px_2px_0px_#0F172A]">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#065F46] shrink-0" />
+            <span className="leading-snug">Compressed on your device • Never stored on a server</span>
+          </div>
 
         {/* Coach summary */}
         <div className={`${CARD} p-4 flex gap-3`}>
@@ -1224,10 +1241,10 @@ export default function App() {
                 </span>
               )}
             </div>
-            <p className="text-sm font-medium text-[#0F172A] leading-relaxed">{currentRound.summary}</p>
+            <p dir="auto" className="text-sm font-medium text-[#0F172A] leading-relaxed">{currentRound.summary}</p>
             {currentRound.hadImage && (
               <p className="text-[10px] font-semibold text-[#475569] inline-flex items-center gap-1">
-                <ImageIcon className="w-3 h-3" /> Screenshot compressed on-device, used for this round only
+                <ImageIcon className="w-3 h-3" /> Screenshot compressed on your device — used for this round only
               </p>
             )}
           </div>
@@ -1250,7 +1267,8 @@ export default function App() {
                   </summary>
                   <div className="mt-2 space-y-1.5 text-[#475569] leading-relaxed">
                     <p>
-                      <span className="font-extrabold text-[#0F172A]">Coach:</span> {r.summary}
+                      <span className="font-extrabold text-[#0F172A]">Coach:</span>{' '}
+                      <span dir="auto">{r.summary}</span>
                     </p>
                     {r.options.map((o) => {
                       const hidden = isReported(r.id, o.id);
@@ -1266,7 +1284,8 @@ export default function App() {
                             </span>
                           ) : (
                             <>
-                              <span className="font-extrabold text-[#0F172A]">{o.strategy}:</span> {o.reply}
+                              <span className="font-extrabold text-[#0F172A]">{o.strategy}:</span>{' '}
+                              <span dir="auto">{o.reply}</span>
                             </>
                           )}
                         </p>
@@ -1297,7 +1316,7 @@ export default function App() {
                       Content hidden and flagged for review
                     </p>
                     <p className="text-[11px] font-medium text-[#475569] leading-relaxed mt-0.5">
-                      This reply is collapsed on this device. Start a new response if you want fresh options.
+                      This reply is collapsed on this device. Start a new negotiation if you want fresh options.
                     </p>
                   </div>
                 </div>
@@ -1327,7 +1346,7 @@ export default function App() {
                             <Star className="w-3.5 h-3.5 fill-[#FACC15] text-[#0F172A] shrink-0" />
                           )}
                         </div>
-                        <div className="text-[11px] font-semibold text-[#475569]">{option.tag}</div>
+                        <div dir="auto" className="text-[11px] font-semibold text-[#475569]">{option.tag}</div>
                       </div>
                     </div>
                     {isRecommended && (
@@ -1338,7 +1357,7 @@ export default function App() {
                   </div>
 
                   {/* Reply text */}
-                  <p className="text-sm leading-relaxed text-[#0F172A] whitespace-pre-wrap">
+                  <p dir="auto" className="text-sm leading-relaxed text-[#0F172A] whitespace-pre-wrap">
                     {option.reply}
                   </p>
 
@@ -1480,8 +1499,8 @@ export default function App() {
               {user.isSubscribed
                 ? 'Pro: unlimited follow-up rounds.'
                 : attemptsLeft > 0
-                  ? `${attemptsLeft} free ${attemptsLeft === 1 ? 'try' : 'tries'} left · each follow-up uses one try.`
-                  : 'No free tries left — upgrade to keep countering.'}
+                  ? `${attemptsLeft} free ${attemptsLeft === 1 ? 'reply' : 'replies'} left · each follow-up uses one.`
+                  : 'No free replies left — upgrade to keep going.'}
             </p>
             <button
               onClick={handleStartNewNegotiation}
@@ -1499,7 +1518,7 @@ export default function App() {
                 <div>
                   <div className="text-sm font-extrabold text-[#0F172A]">Paste their new reply</div>
                   <div className="text-[11px] font-semibold text-[#475569]">
-                    Coach will counter based on Round {currentRound.roundNumber}.
+                    We&apos;ll base your counter on Round {currentRound.roundNumber}.
                   </div>
                 </div>
               </div>
@@ -1561,7 +1580,7 @@ export default function App() {
               </div>
               <span className="text-[10px] font-semibold text-[#475569] inline-flex items-center gap-1 text-right">
                 <ShieldCheck className="w-3 h-3 text-[#065F46] shrink-0" />
-                <span>Compressed on-device only</span>
+                <span>Compressed on your device only</span>
               </span>
             </div>
 
@@ -1579,7 +1598,7 @@ export default function App() {
                         {followUpError.text}
                       </p>
                       <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
-                        ✓ No free try was used.
+                        ✓ No free reply was used.
                       </p>
                       <button
                         type="button"
@@ -1614,7 +1633,7 @@ export default function App() {
               {followUpLoading ? (
                 <>
                   <BotAvatar size="sm" isThinking={true} />
-                  <span>Reading Their Reply...</span>
+                  <span>Reading their reply...</span>
                 </>
               ) : (
                 <>
@@ -1628,19 +1647,20 @@ export default function App() {
               <span>
                 {user.isSubscribed
                   ? 'Pro · unlimited follow-ups'
-                  : `${attemptsLeft} free ${attemptsLeft === 1 ? 'try' : 'tries'} left`}
+                  : `${attemptsLeft} free ${attemptsLeft === 1 ? 'reply' : 'replies'} left`}
               </span>
               <button
                 onClick={handleStartNewNegotiation}
                 className="text-[11px] font-extrabold text-[#475569] underline underline-offset-2 hover:text-[#0F172A] py-1"
               >
-                Start over with a new prompt
+                Start a new negotiation
               </button>
             </div>
           </div>
         )}
 
         <Disclaimer className="pt-1" />
+        </div>
       </div>
     );
   };
@@ -1651,11 +1671,17 @@ export default function App() {
 
   return (
     <>
+      {/* Solid status-bar mask: keeps scrolled content from showing under the notch / Dynamic Island */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] bg-paper"
+        style={{ height: 'env(safe-area-inset-top)' }}
+      />
+
       <div className="min-h-screen w-full bg-paper flex justify-center">
         <div
           className="w-full max-w-md min-h-screen flex flex-col px-3 sm:px-5"
           style={{
-            paddingTop: 'calc(env(safe-area-inset-top) + 12px)',
             paddingBottom: 'calc(env(safe-area-inset-bottom) + 20px)',
           }}
         >

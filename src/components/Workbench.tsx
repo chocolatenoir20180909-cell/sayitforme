@@ -47,9 +47,9 @@ interface WorkbenchProps {
 }
 
 const LOADING_MESSAGES = [
-  'Analyzing tone & leverage...',
-  'Weighing three strategies...',
-  'Sharpening your wording...',
+  'Reading between the lines...',
+  'Weighing your options...',
+  'Tightening up the wording...',
   'Adding the finishing touches...',
 ];
 
@@ -94,15 +94,15 @@ export const Workbench: React.FC<WorkbenchProps> = ({
 
   const sceneConfig: Record<SceneType, { title: string; emoji: string; desc: string }> = {
     rent: { title: 'Rent', emoji: '🏠', desc: 'Rent hikes & deposits' },
-    refund: { title: 'Refund', emoji: '💳', desc: 'Gyms, SaaS & flight fees' },
-    marketplace: { title: 'Marketplace', emoji: '🛍️', desc: 'Lowballers & price cuts' },
+    refund: { title: 'Refund', emoji: '💳', desc: 'Gyms, subscriptions & fees' },
+    marketplace: { title: 'Marketplace', emoji: '🛍️', desc: 'Lowball offers & no-shows' },
     work: { title: 'Work', emoji: '💼', desc: 'Overtime & boundaries' },
   };
 
   const toneConfig: Record<ToneType, { label: string; tag: string; desc: string }> = {
-    polite: { label: 'Polite', tag: 'Smooth Icebreaker', desc: 'Diplomatic & warm' },
-    firm: { label: 'Firm', tag: 'Calm & Direct', desc: 'Reasonable bottom line' },
-    assertive: { label: 'Assertive', tag: 'Uncompromising', desc: 'Strict terms & timeline' },
+    polite: { label: 'Polite', tag: 'Warm & Friendly', desc: 'Kind, calm, and open' },
+    firm: { label: 'Firm', tag: 'Calm & Direct', desc: 'Clear and reasonable' },
+    assertive: { label: 'Assertive', tag: 'Firm & Final', desc: 'Direct, with a bottom line' },
   };
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -135,73 +135,80 @@ export const Workbench: React.FC<WorkbenchProps> = ({
   const isBusy = isLoading || compressing;
 
   return (
-    <div className="space-y-5 pb-6">
-      {/* Top Navbar */}
-      <div className="flex items-center justify-between gap-1.5 pt-1">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <BotAvatar size="sm" isThinking={isLoading} className="shrink-0" />
-          <span className="font-extrabold text-sm min-[400px]:text-[15px] tracking-tight text-[#0F172A] whitespace-nowrap max-[374px]:hidden">
-            SayItForMe
-          </span>
+    <div className="flex flex-col">
+      {/* Pinned masthead: 26px top padding = 12px base clearance + 14px extra safe-area clearance */}
+      <header
+        className="sticky top-0 z-40 -mx-3 sm:-mx-5 px-3 sm:px-5 pb-3 space-y-3 bg-paper"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 26px)' }}
+      >
+        {/* Top Navbar */}
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <BotAvatar size="sm" isThinking={isLoading} className="shrink-0" />
+            <span className="font-extrabold text-sm min-[400px]:text-[15px] tracking-tight text-[#0F172A] whitespace-nowrap max-[374px]:hidden">
+              SayItForMe
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Unified Log pill: bookmark icon + self-logged savings total.
+                Opens the My Log drawer with both Savings Log and Saved Scripts. */}
+            <button
+              onClick={onOpenLog}
+              className="flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-[11px] font-extrabold shadow-[2px_2px_0px_#0F172A] whitespace-nowrap active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              title="My Log — savings log & saved scripts"
+              aria-label={`Open My Log: $${savedTotal} logged in savings, ${savedCount} saved ${savedCount === 1 ? 'script' : 'scripts'}`}
+            >
+              <Bookmark className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
+              <span>Log: ${savedTotal.toLocaleString()}</span>
+            </button>
+
+            {/* Pro Status / Free Replies Pill */}
+            {isSubscribed ? (
+              <button
+                onClick={onOpenPaywall}
+                className="flex items-center gap-1 px-2 py-1.5 rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[#0F172A] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>PRO</span>
+              </button>
+            ) : (
+              <button
+                onClick={onOpenPaywall}
+                className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-full text-[11px] font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap ${
+                  freeTriesLeft > 0 ? 'bg-white text-[#0F172A]' : 'bg-[#FFEDD5] text-[#9A3412] animate-pulse'
+                }`}
+              >
+                <span>{freeTriesLeft} Free</span>
+                <span className="text-[#EA580C] font-extrabold">· Upgrade</span>
+              </button>
+            )}
+
+            {/* Settings Gear */}
+            <button
+              onClick={onOpenSettings}
+              aria-label="Open Settings"
+              title="Settings"
+              className="p-2 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {/* Unified Log pill: bookmark icon + self-logged savings total.
-              Opens the My Log drawer with both Savings Log and Saved Scripts. */}
-          <button
-            onClick={onOpenLog}
-            className="flex items-center gap-1 px-1.5 py-1.5 rounded-full bg-[#D1FAE5] border-2 border-[#0F172A] text-[#065F46] text-[11px] font-extrabold shadow-[2px_2px_0px_#0F172A] whitespace-nowrap active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-            title="My Log — savings ledger & saved scripts"
-            aria-label={`Open My Log: $${savedTotal} self-logged savings, ${savedCount} saved ${savedCount === 1 ? 'script' : 'scripts'}`}
-          >
-            <Bookmark className="w-3.5 h-3.5 shrink-0 stroke-[2.5]" />
-            <span>Log: ${savedTotal.toLocaleString()}</span>
-          </button>
-
-          {/* Pro Status / Free Tries Pill */}
-          {isSubscribed ? (
-            <button
-              onClick={onOpenPaywall}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-full bg-[#FACC15] border-2 border-[#0F172A] text-[#0F172A] text-xs font-extrabold shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>PRO</span>
-            </button>
-          ) : (
-            <button
-              onClick={onOpenPaywall}
-              className={`flex items-center gap-0.5 px-1.5 py-1.5 rounded-full text-[11px] font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap ${
-                freeTriesLeft > 0 ? 'bg-white text-[#0F172A]' : 'bg-[#FFEDD5] text-[#9A3412] animate-pulse'
-              }`}
-            >
-              <span>{freeTriesLeft} Free</span>
-              <span className="text-[#EA580C] font-extrabold">· Upgrade</span>
-            </button>
-          )}
-
-          {/* Settings Gear */}
-          <button
-            onClick={onOpenSettings}
-            aria-label="Open Settings"
-            title="Settings"
-            className="p-2 rounded-full bg-white border-2 border-[#0F172A] text-[#0F172A] shadow-[2px_2px_0px_#0F172A] hover:bg-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+        {/* Privacy Trust Bar: single line on 375px, never truncated or wrapped */}
+        <div className="flex items-center justify-center gap-1.5 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-full py-2 px-3 text-[11px] sm:text-xs font-semibold text-[#065F46] shadow-[2px_2px_0px_#0F172A]">
+          <ShieldCheck className="w-4 h-4 text-[#065F46] shrink-0" />
+          <span className="whitespace-nowrap tracking-[-0.015em]">No Keyboard Access • Zero Server Storage</span>
         </div>
-      </div>
+      </header>
 
-      {/* Privacy Trust Bar: single line on 375px, never truncated or wrapped */}
-      <div className="flex items-center justify-center gap-1.5 bg-[#D1FAE5] border-2 border-[#0F172A] rounded-full py-2 px-3 text-[11px] sm:text-xs font-semibold text-[#065F46] shadow-[2px_2px_0px_#0F172A]">
-        <ShieldCheck className="w-4 h-4 text-[#065F46] shrink-0" />
-        <span className="whitespace-nowrap tracking-[-0.015em]">No Keyboard Access • Zero Server Storage</span>
-      </div>
-
-      {/* 2x2 Scene Selector */}
-      <div className="space-y-2">
-        <label className="block text-xs font-extrabold text-[#475569] uppercase tracking-wider">
-          Select Negotiation Scene
-        </label>
+      <div className="space-y-5 pb-6 pt-2">
+        {/* 2x2 Scene Selector */}
+        <div className="space-y-2">
+          <label className="block text-xs font-extrabold text-[#475569] uppercase tracking-wider">
+            What&apos;s the situation?
+          </label>
         <div className="grid grid-cols-2 gap-2.5">
           {(['rent', 'refund', 'marketplace', 'work'] as SceneType[]).map((key) => {
             const sc = sceneConfig[key];
@@ -231,7 +238,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
       {/* 3-Tone Selector */}
       <div className="space-y-2">
         <label className="block text-xs font-extrabold text-[#475569] uppercase tracking-wider">
-          Negotiation Tone
+          Pick a tone
         </label>
         <div className="grid grid-cols-3 gap-2">
           {(['polite', 'firm', 'assertive'] as ToneType[]).map((tKey) => {
@@ -261,7 +268,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
       {/* Input Workbench Container */}
       <div className="paper-card p-4 space-y-3">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-extrabold text-[#0F172A]">Paste Message Thread or Context</span>
+          <span className="font-extrabold text-[#0F172A]">Paste their message or describe the situation</span>
           {userInputText.length > 0 && (
             <button
               onClick={() => setUserInputText('')}
@@ -275,12 +282,13 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         {/* Textarea: pure white with ink text */}
         <textarea
           rows={4}
+          dir="auto"
           value={userInputText}
           onChange={(e) => {
             setUserInputText(e.target.value);
             if (notice) onDismissNotice();
           }}
-          placeholder="e.g. My landlord said they are taking $800 from my deposit for cleaning fees..."
+          placeholder="Paste chat or type in any language..."
           className="w-full bg-white border-2 border-[#0F172A] rounded-xl p-3 text-sm text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#EA580C] transition-colors resize-none"
         />
 
@@ -324,7 +332,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           </div>
 
           <div className="text-[11px] font-semibold text-[#475569]">
-            {userInputText.length} chars
+            {userInputText.length} {userInputText.length === 1 ? 'character' : 'characters'}
           </div>
         </div>
 
@@ -356,7 +364,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
                   {notice.text}
                 </p>
                 <p className="text-[10px] font-extrabold text-[#065F46] mt-1.5">
-                  ✓ No free try was used.
+                  ✓ No free reply was used.
                 </p>
                 <button
                   type="button"
@@ -404,7 +412,7 @@ export const Workbench: React.FC<WorkbenchProps> = ({
           ) : (
             <>
               <Send className="w-5 h-5" />
-              <span>Craft My Response</span>
+              <span>Craft My Reply</span>
             </>
           )}
         </button>
@@ -412,9 +420,10 @@ export const Workbench: React.FC<WorkbenchProps> = ({
         {isLoading && (
           <div className="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#475569] animate-fade-up">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#EA580C]" />
-            <span>Usually takes 5–10 sec · Screenshots stay local until you hit send</span>
+            <span>Usually takes 5–10 seconds · Screenshots stay on your device until you tap send</span>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

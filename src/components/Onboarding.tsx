@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Globe, ShieldCheck } from 'lucide-react';
 import { BotAvatar } from './BotAvatar';
 
 interface OnboardingProps {
@@ -424,13 +424,23 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               <div className="w-full flex justify-center">
                 <Page3Scene />
               </div>
-              <div className="inline-flex items-center gap-2.5 bg-[#ECFDF5] border-2 border-[#0F172A] rounded-full px-4 py-2.5 shadow-[3px_3px_0px_#0F172A]">
-                <span className="w-7 h-7 rounded-full bg-[#A7F3D0] border-2 border-[#0F172A] flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-4 h-4 text-[#065F46]" strokeWidth={2.6} />
-                </span>
-                <span className="text-[11.5px] font-extrabold text-[#0F172A] tracking-[-0.01em]">
-                  Local Compression · Zero Server Storage
-                </span>
+              <div className="inline-flex max-w-full flex-col gap-1.5 bg-[#ECFDF5] border-2 border-[#0F172A] rounded-2xl px-4 py-2.5 shadow-[3px_3px_0px_#0F172A]">
+                <div className="flex items-center gap-2">
+                  <span className="w-[18px] h-[18px] rounded-full bg-[#A7F3D0] border-2 border-[#0F172A] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-[11px] h-[11px] text-[#065F46]" strokeWidth={2.8} />
+                  </span>
+                  <span className="text-[11.5px] font-extrabold leading-[1.15] text-[#0F172A] tracking-[-0.01em] whitespace-nowrap">
+                    Local Compression · Zero Server Storage
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-[18px] h-[18px] rounded-full bg-[#A7F3D0] border-2 border-[#0F172A] flex items-center justify-center shrink-0">
+                    <Globe className="w-[11px] h-[11px] text-[#065F46]" strokeWidth={2.8} />
+                  </span>
+                  <span className="text-[11.5px] font-extrabold leading-[1.15] text-[#0F172A] tracking-[-0.015em] whitespace-nowrap">
+                    Replies in Any Language You Type (100+)
+                  </span>
+                </div>
               </div>
             </div>
           </div>

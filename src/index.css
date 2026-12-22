@@ -135,27 +135,31 @@
 /* Day 7 pop-comic onboarding animations                               */
 /* ------------------------------------------------------------------ */
 
-/* Soft float for the comic bubbles / sticker over the onboarding art. */
+/* Soft float for the comic bubbles / sticker over the onboarding art.
+   translate3d keeps each bubble on its own GPU-composited layer. */
 .ob-bubble-float {
-  animation: obBubbleFloat 3.8s ease-in-out infinite;
+  animation: obBubbleFloat 3.6s ease-in-out infinite;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .ob-bubble-float-delay {
-  animation-delay: -1.1s;
+  animation-delay: -0.9s;
 }
 
 .ob-bubble-float-delay-2 {
-  animation-delay: -2.2s;
+  animation-delay: -1.8s;
 }
 
 .ob-bubble-float-delay-3 {
-  animation-delay: -3s;
+  animation-delay: -2.7s;
 }
 
 @keyframes obBubbleFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -4px, 0); }
 }
 
 .ob-burst-pulse {
