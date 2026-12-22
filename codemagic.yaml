@@ -32,9 +32,19 @@ workflows:
           xcode-project use-profiles
       - name: Increment build number
         script: |
+          set -e
           cd ios/App
-          LATEST_BUILD=$(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" || echo 0)
-          agvtool new-version -all $(($LATEST_BUILD + 1))
+          # Latest build already accepted by App Store Connect / TestFlight (0 if none yet or lookup fails)
+          LATEST_RAW=$(app-store-connect get-latest-testflight-build-number "$BUNDLE_ID" 2>/dev/null || true)
+          LATEST_BUILD=$(printf '%s\n' "$LATEST_RAW" | grep -oE '[0-9]+' | tail -n1 || true)
+          if [ -z "$LATEST_BUILD" ]; then LATEST_BUILD=0; fi
+          # Project baseline keeps the build monotonic even if the lookup is empty or stale
+          PROJECT_BUILD=$(awk '/CURRENT_PROJECT_VERSION = / { gsub(/[^0-9]/, "", $3); print $3; exit }' App.xcodeproj/project.pbxproj)
+          if [ -z "$PROJECT_BUILD" ]; then PROJECT_BUILD=1; fi
+          NEW_BUILD=$((LATEST_BUILD + 1))
+          if [ "$PROJECT_BUILD" -gt "$NEW_BUILD" ]; then NEW_BUILD=$PROJECT_BUILD; fi
+          echo "Latest TestFlight build: $LATEST_BUILD | project baseline: $PROJECT_BUILD | new build: $NEW_BUILD"
+          agvtool new-version -all "$NEW_BUILD"
       - name: Build ipa for distribution
         script: |
           if [ -d "ios/App/App.xcworkspace" ]; then
