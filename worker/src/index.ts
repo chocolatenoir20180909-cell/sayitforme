@@ -181,8 +181,8 @@ export default {
     if (request.method === 'GET' && url.pathname === '/health') {
       return jsonResponse({
         status: 'ok',
-        model: env.GEMINI_MODEL || 'gemini-3.8-flash',
-        fallbackModel: env.FALLBACK_MODEL || 'gemini-3.6-flash',
+        model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+        fallbackModel: env.FALLBACK_MODEL || 'gemini-3.1-flash-lite-preview',
       });
     }
 
@@ -283,30 +283,44 @@ export default {
         const modelCandidates = Array.from(
           new Set(
             [
-              env.GEMINI_MODEL || 'gemini-3.8-flash',
-              env.FALLBACK_MODEL || 'gemini-3.6-flash',
+              env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
+              env.FALLBACK_MODEL || 'gemini-3.1-flash-lite-preview',
             ].filter(Boolean)
           )
         );
 
+        const GEMINI_ATTEMPT_TIMEOUT_MS = 9000;
         let geminiResponse: Response | null = null;
         for (const model of modelCandidates) {
           const geminiApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-          const attempt = await fetch(geminiApiUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(payload),
-          });
-          geminiResponse = attempt;
-          if (attempt.ok) break;
-          // Retry the next model only on capacity / availability failures.
-          if (attempt.status !== 429 && attempt.status !== 503 && attempt.status !== 404) break;
+          try {
+            const attempt = await fetch(geminiApiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify(payload),
+              // Never let one stalled model block the whole request: abort after 9s
+              // and immediately try the fallback model instead.
+              signal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
+            });
+            geminiResponse = attempt;
+            if (attempt.ok) break;
+            // Retry the next model only on capacity / availability failures.
+            if (attempt.status !== 429 && attempt.status !== 503 && attempt.status !== 404) break;
+          } catch {
+            // Timeout or network failure on this model: switch to the next candidate.
+            geminiResponse = null;
+            continue;
+          }
         }
 
         if (!geminiResponse) {
-          return errorResponse('Failed to generate response from upstream AI service.', 502, 'UPSTREAM_ERROR');
+          return errorResponse(
+            'The AI service is busy right now. Please try again shortly.',
+            503,
+            'UPSTREAM_BUSY'
+          );
         }
 
         if (!geminiResponse.ok) {

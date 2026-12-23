@@ -46,6 +46,7 @@ import {
   checkProStatus,
   subscribeProStatus,
   seedProStatus,
+  startProStatusAutoSync,
   restorePurchases,
 } from './services/purchases';
 import type { RestoreStatus } from './services/purchases';
@@ -553,6 +554,8 @@ export default function App() {
     const unsubscribe = subscribeProStatus((isPro) => {
       setUser((prev) => (prev.isSubscribed === isPro ? prev : { ...prev, isSubscribed: isPro }));
     });
+    // Refresh silently every time the app returns to the foreground.
+    const stopProAutoSync = startProStatusAutoSync();
 
     let cancelled = false;
     (async () => {
@@ -569,6 +572,7 @@ export default function App() {
     return () => {
       cancelled = true;
       unsubscribe();
+      stopProAutoSync();
     };
     // Runs once on mount; initial.user.isSubscribed is the persisted first-paint value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -585,6 +589,20 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
+
+  // Brand splash: wait until local user state + initial route are hydrated,
+  // hold for 400ms, then fade out over 250ms and unmount.
+  useEffect(() => {
+    const holdTimer = window.setTimeout(() => setSplashPhase('fading'), 400);
+    return () => window.clearTimeout(holdTimer);
+  }, []);
+
+  useEffect(() => {
+    if (splashPhase !== 'fading') return;
+    const fadeTimer = window.setTimeout(() => setSplashPhase('hidden'), 250);
+    return () => window.clearTimeout(fadeTimer);
+  }, [splashPhase]);
 
   /* ---- workbench inputs ---- */
   const [scene, setScene] = useState<SceneType>(initial.user.defaultScene);
@@ -1096,8 +1114,35 @@ export default function App() {
 
   /* ---- early return: onboarding ---- */
 
+  const splashOverlay =
+    splashPhase === 'hidden' ? null : (
+      <div
+        aria-hidden="true"
+        className={`fixed inset-0 z-[120] flex flex-col items-center justify-center gap-4 bg-[#FAF7F2] transition-opacity duration-[250ms] ease-out ${
+          splashPhase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
+        }`}
+      >
+        <img
+          src="/splash-icon.png"
+          alt=""
+          width={112}
+          height={112}
+          draggable={false}
+          className="h-28 w-28 select-none rounded-[26px] shadow-[0_12px_28px_rgba(15,23,42,0.14)]"
+        />
+        <p className="px-6 text-center text-[15px] font-extrabold tracking-[-0.01em] text-[#1C1917]">
+          SayItForMe · Say what I really mean.
+        </p>
+      </div>
+    );
+
   if (view === 'onboarding') {
-    return <Onboarding onComplete={handleOnboardingComplete} />;
+    return (
+      <>
+        <Onboarding onComplete={handleOnboardingComplete} />
+        {splashOverlay}
+      </>
+    );
   }
 
   /* ------------------------------------------------------------------ */
@@ -1773,6 +1818,8 @@ export default function App() {
           </div>
         </div>
       )}
+      {/* Brand splash overlay: rendered last so it always sits on top */}
+      {splashOverlay}
     </>
   );
 }

@@ -138,28 +138,38 @@
 /* Soft float for the comic bubbles / sticker over the onboarding art.
    translate3d keeps each bubble on its own GPU-composited layer. */
 .ob-bubble-float {
+  -webkit-animation: obBubbleFloat 3.6s ease-in-out infinite;
   animation: obBubbleFloat 3.6s ease-in-out infinite;
   will-change: transform;
+  -webkit-transform: translate3d(0, 0, 0);
   transform: translate3d(0, 0, 0);
-  backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .ob-bubble-float-delay {
+  -webkit-animation-delay: -0.9s;
   animation-delay: -0.9s;
 }
 
 .ob-bubble-float-delay-2 {
+  -webkit-animation-delay: -1.8s;
   animation-delay: -1.8s;
 }
 
 .ob-bubble-float-delay-3 {
+  -webkit-animation-delay: -2.7s;
   animation-delay: -2.7s;
 }
 
+@-webkit-keyframes obBubbleFloat {
+  0%, 100% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
+  50% { -webkit-transform: translate3d(0, -9px, 0); transform: translate3d(0, -9px, 0); }
+}
+
 @keyframes obBubbleFloat {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -4px, 0); }
+  0%, 100% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); }
+  50% { -webkit-transform: translate3d(0, -9px, 0); transform: translate3d(0, -9px, 0); }
 }
 
 .ob-burst-pulse {
@@ -197,7 +207,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ob-bubble-float,
   .ob-burst-pulse,
   .paywall-badge-pop,
   .paywall-rays {

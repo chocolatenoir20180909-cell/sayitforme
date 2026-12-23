@@ -113,6 +113,7 @@ export const OFFERINGS_MESSAGES = {
 /* ------------------------------------------------------------------ */
 
 let proStatus: boolean | null = null;
+let sdkStatusConfirmed = false;
 const proListeners = new Set<ProStatusListener>();
 
 function readStoredPro(): boolean {
@@ -139,10 +140,11 @@ export function getProStatus(): boolean {
 
 /**
  * Seeds the store from persisted app state before the first SDK refresh.
- * Only applies once per session so a later SDK answer is never overwritten.
+ * Only applies once per session, and never overrides a status already pulled
+ * from RevenueCat / StoreKit, so real Apple subscription data always wins.
  */
 export function seedProStatus(isPro: boolean): void {
-  if (proStatus !== null) return;
+  if (sdkStatusConfirmed || proStatus !== null) return;
   proStatus = isPro;
   writeStoredPro(isPro);
 }
@@ -218,6 +220,7 @@ function hasProEntitlement(info: CustomerInfo | null | undefined): boolean {
 }
 
 function applyCustomerInfo(info: CustomerInfo | null | undefined): boolean {
+  sdkStatusConfirmed = true;
   return applyProStatus(hasProEntitlement(info));
 }
 
@@ -268,6 +271,43 @@ export function initPurchases(): Promise<boolean> {
   })();
 
   return configurePromise;
+}
+
+/**
+ * Silent Pro refresh whenever the iOS app returns from background to foreground.
+ * This covers purchases / subscription changes made in system settings, another
+ * device, or while the app was suspended. No-op on the web.
+ */
+export function startProStatusAutoSync(): () => void {
+  if (!isNativePurchasesAvailable()) return () => {};
+
+  let disposed = false;
+  let removeListener: (() => void) | null = null;
+
+  (async () => {
+    try {
+      const { App } = await import('@capacitor/app');
+      const handle = await App.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive || disposed) return;
+        void checkProStatus();
+      });
+      if (disposed) {
+        void handle.remove();
+        return;
+      }
+      removeListener = () => {
+        void handle.remove();
+      };
+    } catch (error) {
+      console.warn('[purchases] App state listener was not attached.', error);
+    }
+  })();
+
+  return () => {
+    disposed = true;
+    removeListener?.();
+    removeListener = null;
+  };
 }
 
 /** Queries the active "pro" entitlement and updates the global Pro state. */

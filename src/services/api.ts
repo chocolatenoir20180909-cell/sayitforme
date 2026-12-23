@@ -17,7 +17,7 @@ const envApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim();
 export const API_BASE_URL = envApiBaseUrl || PRODUCTION_API_BASE_URL;
 
 /** Hard ceiling for one generation request so a stalled network never spins forever. */
-export const REQUEST_TIMEOUT_MS = 20000;
+export const REQUEST_TIMEOUT_MS = 30000;
 
 export const USER_MESSAGES = {
   emptyInput: 'Paste a message or add a screenshot first.',
