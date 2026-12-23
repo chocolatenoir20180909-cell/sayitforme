@@ -19,6 +19,7 @@ export interface GenerateRequestBody {
   text?: string;        // Text conversation or screenshot context
   scene: SceneType;     // rent | refund | marketplace | work
   tone: ToneType;       // polite | firm | assertive
+  replyLanguage?: string; // 'auto' (follow input language) or a chosen language name such as 'English' / 'Chinese' / 'Italiano'
   history?: ChatMessage[]; // Optional prior negotiation turns
 }
 
@@ -32,6 +33,14 @@ export interface ReplyOption {
 export interface GenerateResponseBody {
   summary: string;
   options: [ReplyOption, ReplyOption, ReplyOption];
+}
+
+/** One natural language found in the user's input by the lightweight detector. */
+export interface DetectedLanguage {
+  /** Common English name, e.g. "Persian" — sent to the backend as replyLanguage. */
+  name: string;
+  /** The language's own name in its own script, e.g. "فارسی" — shown on the button. */
+  nativeName: string;
 }
 
 /** Inline message shown above the main actions. Validation = local hint, error = request failed. */

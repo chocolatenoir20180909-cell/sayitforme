@@ -19,9 +19,18 @@ export const TERMS_OF_USE_URL = `${SITE_ORIGIN}/terms.html`;
 
 /* ---- RevenueCat / App Store subscription identifiers ---- */
 
-/** Public iOS SDK key. Falls back to the placeholder when unset. */
+/**
+ * Public iOS SDK key for RevenueCat. RevenueCat "appl_" keys are public client
+ * keys shipped inside every app binary, so embedding the production key as the
+ * built-in fallback is safe and guarantees cloud CI builds can never fall back
+ * to a fake placeholder key. An explicit VITE_REVENUECAT_IOS_KEY env var still
+ * wins when provided.
+ */
+const EMBEDDED_REVENUECAT_IOS_PUBLIC_KEY = 'appl_XppSuuiGXuievYSyxJPhtGOdRcN';
+
 export const REVENUECAT_IOS_API_KEY = (
-  import.meta.env.VITE_REVENUECAT_IOS_KEY || 'appl_placeholder_key'
+  (import.meta.env.VITE_REVENUECAT_IOS_KEY || '').trim() ||
+  EMBEDDED_REVENUECAT_IOS_PUBLIC_KEY
 ).trim();
 
 /** Single entitlement that gates every Pro capability. */

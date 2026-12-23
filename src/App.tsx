@@ -31,6 +31,7 @@ import { PaywallModal } from './components/PaywallModal';
 import { LogDrawer } from './components/LogDrawer';
 import type { LogTab } from './components/LogDrawer';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { LanguageModal } from './components/LanguageModal';
 import { BotAvatar } from './components/BotAvatar';
 import { compressImage, triggerHaptic, IMAGE_ERRORS } from './utils/imageCompressor';
 import {
@@ -38,6 +39,11 @@ import {
   ApiError,
   USER_MESSAGES,
   isValidReplyPayload,
+  AUTO_REPLY_LANGUAGE,
+  detectInputLanguages,
+  matchSavedReplyLanguage,
+  loadReplyLanguage,
+  saveReplyLanguage,
 } from './services/api';
 import { SUPPORT_EMAIL, PRIVACY_POLICY_URL, TERMS_OF_USE_URL } from './config';
 import { openExternalUrl } from './utils/externalLinks';
@@ -52,6 +58,7 @@ import {
 import type { RestoreStatus } from './services/purchases';
 import type {
   ChatMessage,
+  DetectedLanguage,
   GenerateRequestBody,
   GenerateResponseBody,
   InlineNotice,
@@ -144,6 +151,8 @@ interface ResultRound {
   createdAt: number;
   scene: SceneType;
   tone: ToneType;
+  /** Reply language used for this round (empty/undefined = follow input language). */
+  replyLanguage?: string;
 }
 
 interface ReportTarget {
@@ -612,6 +621,12 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [generateNotice, setGenerateNotice] = useState<InlineNotice | null>(null);
 
+  /* ---- reply language preference (persisted; remembered picks skip the mixed-language picker) ---- */
+  const [replyLanguage, setReplyLanguageState] = useState<string>(() => loadReplyLanguage());
+  const [languageModalOpen, setLanguageModalOpen] = useState(false);
+  const [detectedLanguages, setDetectedLanguages] = useState<DetectedLanguage[]>([]);
+  const pendingGenerateRef = useRef(false);
+
   /* ---- results / follow-up ---- */
   const [rounds, setRounds] = useState<ResultRound[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -718,7 +733,7 @@ export default function App() {
 
   /* ---- handlers: generation ---- */
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (replyLanguageOverride?: string) => {
     // Ignore repeat taps while a request is already in flight.
     if (generateInFlightRef.current) return;
 
@@ -737,6 +752,37 @@ export default function App() {
       return;
     }
 
+    // Explicit pick from the mixed-language popup wins.
+    let chosenLanguage =
+      typeof replyLanguageOverride === 'string' && replyLanguageOverride.trim().length > 0
+        ? replyLanguageOverride.trim()
+        : '';
+
+    // No explicit pick yet and text present: scan which natural languages the note really contains.
+    // 1 language -> generate directly in it, no popup. 2+ languages -> let the user choose,
+    // unless the remembered preference is one of the detected languages.
+    if (!chosenLanguage && trimmed) {
+      generateInFlightRef.current = true;
+      setIsLoading(true);
+      const detected = await detectInputLanguages(trimmed);
+      generateInFlightRef.current = false;
+      setIsLoading(false);
+
+      if (detected.length >= 2) {
+        const remembered = matchSavedReplyLanguage(replyLanguage, detected);
+        if (remembered) {
+          chosenLanguage = remembered.name;
+        } else {
+          setDetectedLanguages(detected);
+          pendingGenerateRef.current = true;
+          setLanguageModalOpen(true);
+          return;
+        }
+      } else if (detected.length === 1) {
+        chosenLanguage = detected[0].name;
+      }
+    }
+
     setGenerateNotice(null);
     generateInFlightRef.current = true;
     setIsLoading(true);
@@ -746,6 +792,7 @@ export default function App() {
         imageBase64,
         scene,
         tone,
+        ...(chosenLanguage ? { replyLanguage: chosenLanguage } : {}),
       };
       const data = await requestStrategies(payload);
 
@@ -764,6 +811,7 @@ export default function App() {
         createdAt: Date.now(),
         scene,
         tone,
+        ...(chosenLanguage ? { replyLanguage: chosenLanguage } : {}),
       };
 
       setRounds([round]);
@@ -796,6 +844,25 @@ export default function App() {
       generateInFlightRef.current = false;
       setIsLoading(false);
     }
+  };
+
+  /* ---- handlers: mixed-language popup ---- */
+
+  const handleLanguageModalClose = () => {
+    pendingGenerateRef.current = false;
+    setLanguageModalOpen(false);
+    setDetectedLanguages([]);
+  };
+
+  const handleLanguageSelect = (language: DetectedLanguage) => {
+    const saved = saveReplyLanguage(language.name);
+    setReplyLanguageState(saved);
+    pendingGenerateRef.current = false;
+    setLanguageModalOpen(false);
+    setDetectedLanguages([]);
+    triggerHaptic();
+    // Remembered for next time, then immediately craft the replies in the picked language.
+    void handleGenerate(saved);
   };
 
   const handleFollowUp = async () => {
@@ -832,12 +899,17 @@ export default function App() {
         },
       ]);
 
+      const followedLanguage =
+        currentRound.replyLanguage ||
+        (replyLanguage !== AUTO_REPLY_LANGUAGE ? replyLanguage : '');
+
       const payload: GenerateRequestBody = {
         text: trimmed || 'They replied with a screenshot.',
         imageBase64: followUpImage,
         scene: currentRound.scene,
         tone: currentRound.tone,
         history,
+        ...(followedLanguage ? { replyLanguage: followedLanguage } : {}),
       };
 
       const data = await requestStrategies(payload);
@@ -857,6 +929,7 @@ export default function App() {
         createdAt: Date.now(),
         scene: currentRound.scene,
         tone: currentRound.tone,
+        ...(followedLanguage ? { replyLanguage: followedLanguage } : {}),
       };
 
       setRounds((prev) => [...prev, nextRound]);
@@ -1160,8 +1233,8 @@ export default function App() {
         setUserInputText={setUserInputText}
         imageBase64={imageBase64}
         setImageBase64={setImageBase64}
-        onGenerate={handleGenerate}
-        onRetry={handleGenerate}
+        onGenerate={() => void handleGenerate()}
+        onRetry={() => void handleGenerate()}
         isLoading={isLoading}
         freeTriesLeft={user.freeTriesLeft}
         isSubscribed={user.isSubscribed}
@@ -1760,6 +1833,14 @@ export default function App() {
         copiedKey={copiedKey}
         onCopy={handleCopy}
         onDeleteSaved={handleDeleteSaved}
+      />
+
+      {/* Mixed-language picker: only shown when the note really mixes 2+ languages */}
+      <LanguageModal
+        isOpen={languageModalOpen}
+        languages={detectedLanguages}
+        onSelect={handleLanguageSelect}
+        onClose={handleLanguageModalClose}
       />
 
       {/* Apple Guideline 1.2 report flow */}

@@ -3,6 +3,7 @@ import {
   GenerateResponseBody,
   ApiErrorResponse,
   ReplyOption,
+  DetectedLanguage,
 } from '../types';
 
 /**
@@ -16,8 +17,122 @@ export const PRODUCTION_API_BASE_URL =
 const envApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim();
 export const API_BASE_URL = envApiBaseUrl || PRODUCTION_API_BASE_URL;
 
+/** Lightweight language-detection endpoint on the same Worker. */
+export const DETECT_LANGUAGE_URL = API_BASE_URL.replace(
+  /\/api\/generate\/?$/,
+  '/api/detect-language'
+);
+
+/** Short ceiling for the best-effort language scan so generation is never stalled. */
+export const DETECT_LANGUAGE_TIMEOUT_MS = 5000;
+
 /** Hard ceiling for one generation request so a stalled network never spins forever. */
 export const REQUEST_TIMEOUT_MS = 30000;
+
+/* ---- Reply language preference (persisted on device) ---- */
+
+export const REPLY_LANGUAGE_STORAGE_KEY = 'sayitforme_reply_language';
+export const AUTO_REPLY_LANGUAGE = 'auto';
+
+/** Reads the saved reply-language preference; defaults to "auto" (follow the input language). */
+export function loadReplyLanguage(): string {
+  try {
+    const raw = localStorage.getItem(REPLY_LANGUAGE_STORAGE_KEY);
+    if (!raw) return AUTO_REPLY_LANGUAGE;
+    const trimmed = raw.trim();
+    return trimmed.length > 0 && trimmed.length <= 40 ? trimmed : AUTO_REPLY_LANGUAGE;
+  } catch {
+    return AUTO_REPLY_LANGUAGE;
+  }
+}
+
+/** Persists the reply-language preference and returns the normalized value. */
+export function saveReplyLanguage(language: string): string {
+  const normalized = (language || '').trim().slice(0, 40) || AUTO_REPLY_LANGUAGE;
+  try {
+    localStorage.setItem(REPLY_LANGUAGE_STORAGE_KEY, normalized);
+  } catch {
+    // Storage unavailable (private mode / quota): keep working in memory.
+  }
+  return normalized;
+}
+
+function normalizeDetectedLanguages(raw: unknown): DetectedLanguage[] {
+  const flattened: unknown[] = [];
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    } else {
+      flattened.push(value);
+    }
+  };
+  walk(raw);
+
+  const out: DetectedLanguage[] = [];
+  const seen = new Set<string>();
+  for (const item of flattened) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 40) : '';
+    if (!name) continue;
+    const nativeRaw = typeof obj.nativeName === 'string' ? obj.nativeName.trim().slice(0, 40) : '';
+    const nativeName = nativeRaw || name;
+    const nameKey = name.toLowerCase();
+    const nativeKey = nativeName.toLowerCase();
+    if (seen.has(nameKey) || seen.has(nativeKey)) continue;
+    seen.add(nameKey);
+    seen.add(nativeKey);
+    out.push({ name, nativeName });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+/**
+ * Scans the user's text for every natural language it actually contains (1-4).
+ * Backed by a lightweight model on the Worker; never throws. On any failure it
+ * returns an empty list so generation can proceed in plain auto mode.
+ */
+export async function detectInputLanguages(text: string): Promise<DetectedLanguage[]> {
+  const value = (text || '').trim();
+  if (!value) return [];
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return [];
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DETECT_LANGUAGE_TIMEOUT_MS);
+  try {
+    const response = await fetch(DETECT_LANGUAGE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: value.slice(0, 2000) }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { languages?: unknown };
+    return normalizeDetectedLanguages(data?.languages);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Returns the remembered language when it is one of the languages just detected
+ * in the user's note, so a repeat mixed-language note skips the picker.
+ */
+export function matchSavedReplyLanguage(
+  saved: string,
+  detected: DetectedLanguage[]
+): DetectedLanguage | null {
+  const key = (saved || '').trim().toLowerCase();
+  if (!key || key === AUTO_REPLY_LANGUAGE) return null;
+  return (
+    detected.find(
+      (item) => item.name.toLowerCase() === key || item.nativeName.toLowerCase() === key
+    ) || null
+  );
+}
 
 export const USER_MESSAGES = {
   emptyInput: 'Paste a message or add a screenshot first.',

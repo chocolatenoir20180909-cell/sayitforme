@@ -19,6 +19,7 @@ export interface GenerateRequestBody {
   text?: string;        // Text conversation or screenshot context
   scene: SceneType;     // rent | refund | marketplace | work
   tone: ToneType;       // polite | firm | assertive
+  replyLanguage?: string; // 'auto' (follow input language) or a chosen language name such as 'English' / 'Chinese' / 'Italiano'
   history?: ChatMessage[]; // Optional prior negotiation turns
 }
 

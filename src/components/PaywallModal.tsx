@@ -53,11 +53,12 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
 
   const offerings = offeringsResult?.status === 'ready' ? offeringsResult : null;
   const offeringsError = offeringsResult?.status === 'unavailable' ? offeringsResult : null;
+  const isFallbackOfferings = offerings?.isFallback === true;
   const isLoadingOfferings = isOpen && offeringsResult === null;
   const isPurchasing = purchaseState === 'purchasing';
   const isRestoring = restoreState === 'checking';
   const isBusy = isPurchasing || isRestoring;
-  /* Web preview (no native StoreKit) keeps its clearly labeled local unlock; native requires live prices. */
+  /* Web preview (no native StoreKit) keeps its clearly labeled local unlock; native always shows price cards (live or standard fallback). */
   const isWebPreview = offeringsError !== null && !offeringsError.retryable;
   const canPurchase = Boolean(offerings) || isWebPreview;
 
@@ -291,7 +292,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
           </div>
         </div>
 
-        {/* Pricing Options — live StoreKit / RevenueCat localized prices only (no hardcoded fallback) */}
+        {/* Pricing Options — live StoreKit / RevenueCat localized prices, with standard fallback cards as a safety net */}
         <div className="space-y-4 mb-6">
           {isLoadingOfferings && (
             <div
@@ -321,6 +322,27 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Loading prices from the App Store...</span>
               </p>
+            </div>
+          )}
+
+          {offerings && isFallbackOfferings && (
+            <div
+              role="status"
+              className="rounded-2xl border-2 border-[#0F172A] bg-white p-3 text-center space-y-2 shadow-[2px_2px_0px_#0F172A]"
+            >
+              <p className="flex items-start justify-center gap-1.5 text-[11px] font-bold text-[#57534E] leading-relaxed">
+                <Info className="w-3.5 h-3.5 shrink-0 mt-px text-[#EA580C]" />
+                <span>{OFFERINGS_MESSAGES.fallbackNotice}</span>
+              </p>
+              <button
+                type="button"
+                onClick={handleRetryOfferings}
+                disabled={isBusy || isLoadingOfferings}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-white text-[#0F172A] text-xs font-extrabold border-2 border-[#0F172A] shadow-[2px_2px_0px_#0F172A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-wait disabled:active:translate-x-0 disabled:active:translate-y-0 disabled:active:shadow-[2px_2px_0px_#0F172A]"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Try Live Prices</span>
+              </button>
             </div>
           )}
 

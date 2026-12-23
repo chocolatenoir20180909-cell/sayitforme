@@ -15,9 +15,100 @@ interface RateLimiterBinding {
 export interface Env {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
+  GEMINI_BACKUP_MODEL?: string;
   FALLBACK_MODEL?: string;
   AI_PROVIDER?: string;
   RATE_LIMITER?: RateLimiterBinding;
+}
+
+/**
+ * Cross-generation 3-model relay chain.
+ * 1) gemini-3-flash-preview — primary, warm-up friendly 7s budget
+ * 2) gemini-flash-lite-latest — backup; omits thinkingConfig entirely (400 otherwise), 5s, one fast 503 retry
+ * 3) gemini-3.1-flash-lite — final safety net, 5s
+ */
+const DEFAULT_PRIMARY_MODEL = 'gemini-3-flash-preview';
+const DEFAULT_BACKUP_MODEL = 'gemini-flash-lite-latest';
+const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
+
+interface ModelStep {
+  model: string;
+  timeoutMs: number;
+  omitThinking: boolean;
+  retryOn503: boolean;
+}
+
+function buildModelChain(env: Env): ModelStep[] {
+  const rawSteps: ModelStep[] = [
+    {
+      model: (env.GEMINI_MODEL || DEFAULT_PRIMARY_MODEL).trim(),
+      timeoutMs: 7000,
+      omitThinking: false,
+      retryOn503: false,
+    },
+    {
+      model: (env.GEMINI_BACKUP_MODEL || DEFAULT_BACKUP_MODEL).trim(),
+      timeoutMs: 5000,
+      omitThinking: true,
+      retryOn503: true,
+    },
+    {
+      model: (env.FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL).trim(),
+      timeoutMs: 5000,
+      omitThinking: false,
+      retryOn503: false,
+    },
+  ].filter((step) => step.model.length > 0);
+
+  const seen = new Set<string>();
+  const chain: ModelStep[] = [];
+  for (const step of rawSteps) {
+    if (seen.has(step.model)) continue;
+    seen.add(step.model);
+    // The flash-lite-latest generation rejects reasoning config with 400 — always omit it there.
+    const omitThinking = step.omitThinking || /flash-lite-latest/i.test(step.model);
+    chain.push({ ...step, omitThinking });
+  }
+  return chain;
+}
+
+function buildGeminiPayload(
+  systemPrompt: string,
+  contentsParts: Array<Record<string, unknown>>,
+  omitThinking: boolean
+): Record<string, unknown> {
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: 'application/json',
+    temperature: 0.8,
+  };
+  if (!omitThinking) {
+    // Disable deep thinking so plain-text drafting returns in 1-5s instead of 15-30s.
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+  return {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: 'user', parts: contentsParts }],
+    generationConfig,
+  };
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Some upstream replies wrap options in nested arrays — flatten before validating. */
+function flattenOptions(raw: unknown): unknown[] {
+  if (!Array.isArray(raw)) return [];
+  const flat: unknown[] = [];
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    } else {
+      flat.push(value);
+    }
+  };
+  walk(raw);
+  return flat;
 }
 
 const CORS_HEADERS = {
@@ -58,6 +149,99 @@ function errorResponse(
       ...(extraHeaders || {}),
     },
   });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Lightweight language detection (gemini-3.1-flash-lite)             */
+/* ------------------------------------------------------------------ */
+
+interface DetectedLanguage {
+  name: string;
+  nativeName: string;
+}
+
+const DETECT_LANGUAGE_MODEL = 'gemini-3.1-flash-lite';
+const DETECT_LANGUAGE_TIMEOUT_MS = 1500;
+const DETECT_LANGUAGE_ATTEMPTS = 2;
+
+const DETECT_LANGUAGE_PROMPT = `Detect every natural human language actually written in the user's text. Return only JSON: {"languages":[{"name":"<English name>","nativeName":"<the language's own name in its own script>"}]}. List each language that appears in real words or phrases (ignore brands, person names, URLs, numbers, emojis). Works for any language and any mix of 1-4 languages, including same-script mixes. Order by share of the text, largest first, max 4. Return {"languages":[]} if no clear language. Never translate or answer.`;
+
+function normalizeDetectedLanguages(raw: unknown): DetectedLanguage[] {
+  const flattened: unknown[] = [];
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+    } else {
+      flattened.push(value);
+    }
+  };
+  walk(raw);
+
+  const out: DetectedLanguage[] = [];
+  const seen = new Set<string>();
+  for (const item of flattened) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 40) : '';
+    if (!name) continue;
+    const nativeRaw = typeof obj.nativeName === 'string' ? obj.nativeName.trim().slice(0, 40) : '';
+    const nativeName = nativeRaw || name;
+    const nameKey = name.toLowerCase();
+    const nativeKey = nativeName.toLowerCase();
+    if (seen.has(nameKey) || seen.has(nativeKey)) continue;
+    seen.add(nameKey);
+    seen.add(nativeKey);
+    out.push({ name, nativeName });
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+async function detectInputLanguages(apiKey: string, text: string): Promise<DetectedLanguage[]> {
+  const detectUrl = `https://generativelanguage.googleapis.com/v1beta/models/${DETECT_LANGUAGE_MODEL}:generateContent?key=${apiKey}`;
+  const payload = {
+    systemInstruction: { parts: [{ text: DETECT_LANGUAGE_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: text.slice(0, 2000) }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      temperature: 0,
+      maxOutputTokens: 160,
+      thinkingConfig: { thinkingBudget: 0 },
+    },
+  };
+
+  for (let attempt = 0; attempt < DETECT_LANGUAGE_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(detectUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(DETECT_LANGUAGE_TIMEOUT_MS),
+      });
+      if (!response.ok) continue;
+      const data = (await response.json()) as any;
+      const candidate = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (typeof candidate !== 'string' || !candidate.trim()) continue;
+      const cleaned = candidate
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      let parsed: any;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        continue;
+      }
+      const rawList = Array.isArray(parsed) ? parsed : parsed?.languages ?? parsed?.items ?? [];
+      return normalizeDetectedLanguages(rawList);
+    } catch {
+      // Timeout or network hiccup: one more quick attempt before giving up.
+      continue;
+    }
+  }
+  // Best-effort helper: an empty list just means generation proceeds in auto mode.
+  return [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -181,9 +365,27 @@ export default {
     if (request.method === 'GET' && url.pathname === '/health') {
       return jsonResponse({
         status: 'ok',
-        model: env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
-        fallbackModel: env.FALLBACK_MODEL || 'gemini-3.1-flash-lite-preview',
+        models: buildModelChain(env).map((step) => step.model),
       });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/detect-language') {
+      try {
+        const apiKey = env.GEMINI_API_KEY;
+        let body: { text?: unknown };
+        try {
+          body = (await request.json()) as { text?: unknown };
+        } catch {
+          return errorResponse('Invalid JSON in request body.', 400, 'BAD_REQUEST');
+        }
+        const text = typeof body.text === 'string' ? body.text.trim() : '';
+        if (!text) return jsonResponse({ languages: [] });
+        if (!apiKey) return jsonResponse({ languages: [] });
+        const languages = await detectInputLanguages(apiKey, text);
+        return jsonResponse({ languages });
+      } catch {
+        return jsonResponse({ languages: [] });
+      }
     }
 
     if (request.method === 'POST' && url.pathname === '/api/generate') {
@@ -239,12 +441,14 @@ export default {
         const text = body.text;
         const imageBase64 = body.imageBase64;
         const history = body.history;
+        const replyLanguage =
+          typeof body.replyLanguage === 'string' ? body.replyLanguage.trim().slice(0, 40) : 'auto';
 
         const hasImage = Boolean(imageBase64 && imageBase64.trim().length > 0);
         const hasHistory = Boolean(history && history.length > 0);
 
-        const systemPrompt = buildSystemPrompt(scene, tone, hasHistory);
-        const userPrompt = buildUserPrompt(text, hasImage, history);
+        const systemPrompt = buildSystemPrompt(scene, tone, hasHistory, replyLanguage);
+        const userPrompt = buildUserPrompt(text, hasImage, history, replyLanguage);
 
         const contentsParts: Array<Record<string, unknown>> = [];
 
@@ -260,58 +464,46 @@ export default {
 
         contentsParts.push({ text: userPrompt });
 
-        const payload = {
-          systemInstruction: {
-            parts: [{ text: systemPrompt }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: contentsParts,
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.8,
-            // Disable deep thinking so plain-text drafting returns in 1-5s instead of 15-30s.
-            thinkingConfig: {
-              thinkingBudget: 0,
-            },
-          },
-        };
-
-        const modelCandidates = Array.from(
-          new Set(
-            [
-              env.GEMINI_MODEL || 'gemini-3.1-flash-lite',
-              env.FALLBACK_MODEL || 'gemini-3.1-flash-lite-preview',
-            ].filter(Boolean)
-          )
-        );
-
-        const GEMINI_ATTEMPT_TIMEOUT_MS = 9000;
+        const modelChain = buildModelChain(env);
         let geminiResponse: Response | null = null;
-        for (const model of modelCandidates) {
-          const geminiApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-          try {
-            const attempt = await fetch(geminiApiUrl, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify(payload),
-              // Never let one stalled model block the whole request: abort after 9s
-              // and immediately try the fallback model instead.
-              signal: AbortSignal.timeout(GEMINI_ATTEMPT_TIMEOUT_MS),
-            });
-            geminiResponse = attempt;
-            if (attempt.ok) break;
-            // Retry the next model only on capacity / availability failures.
-            if (attempt.status !== 429 && attempt.status !== 503 && attempt.status !== 404) break;
-          } catch {
-            // Timeout or network failure on this model: switch to the next candidate.
-            geminiResponse = null;
-            continue;
+
+        outer: for (const step of modelChain) {
+          const geminiApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${step.model}:generateContent?key=${apiKey}`;
+          const payload = buildGeminiPayload(systemPrompt, contentsParts, step.omitThinking);
+          const maxAttempts = step.retryOn503 ? 2 : 1;
+
+          for (let attempt = 0; attempt < maxAttempts; attempt++) {
+            try {
+              const response = await fetch(geminiApiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(step.timeoutMs),
+              });
+
+              if (response.ok) {
+                geminiResponse = response;
+                break outer;
+              }
+
+              // Backup model: one quick retry on a transient 503 before moving down the chain.
+              if (response.status === 503 && step.retryOn503 && attempt < maxAttempts - 1) {
+                await delay(250);
+                continue;
+              }
+
+              // Capacity / availability / unknown-model failures → try the next model in the chain.
+              if (response.status === 503 || response.status === 429 || response.status === 404) {
+                break;
+              }
+
+              // Any other rejection (e.g. 400/403) is returned to the caller's error handling.
+              geminiResponse = response;
+              break outer;
+            } catch {
+              // Timeout or network failure on this model: move to the next candidate.
+              break;
+            }
           }
         }
 
@@ -387,6 +579,11 @@ export default {
           } catch {
             return errorResponse('Failed to parse AI response as valid JSON.', 502, 'PARSE_ERROR');
           }
+        }
+
+        // Tolerate nested-array "options" shapes from some model families.
+        if (parsedJson && typeof parsedJson === 'object') {
+          parsedJson.options = flattenOptions(parsedJson.options);
         }
 
         if (

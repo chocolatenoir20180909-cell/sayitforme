@@ -531,16 +531,32 @@ await test('production build points to the Cloudflare Worker, with no test hosts
   assert.ok(appSrc.includes("import.meta.env.DEV && import.meta.env.VITE_USE_LOCAL_MOCK === 'true'"));
 });
 
-await test('store prices come from RevenueCat only (no hardcoded fallback prices)', async () => {
+await test('store prices use live RevenueCat data with standard fallback cards as a safety net', async () => {
   const purchasesSrc = readFileSync(join(root, 'src/services/purchases.ts'), 'utf8');
   const configSrc = readFileSync(join(root, 'src/config.ts'), 'utf8');
   const paywallSrc = readFileSync(join(root, 'src/components/PaywallModal.tsx'), 'utf8');
-  for (const src of [purchasesSrc, configSrc, paywallSrc]) {
-    assert.ok(!/PRO_FALLBACK_PRICES|getFallbackOfferings/.test(src), 'fallback price table must be gone');
-    assert.ok(!/\$7\.99|\$39\.99|SAVE 58%/.test(src), 'hardcoded price copy must be gone');
-  }
+
+  // Public RevenueCat key is embedded so cloud CI builds can never ship a fake placeholder key.
+  assert.ok(/appl_[A-Za-z0-9]{10,}/.test(configSrc), 'public RevenueCat key must be embedded in config.ts');
+  assert.ok(!configSrc.includes('placeholder_key'), 'config.ts must not fall back to a placeholder key');
+  assert.ok(configSrc.includes('import.meta.env.VITE_REVENUECAT_IOS_KEY'), 'env override must stay supported');
+
+  // Standard fallback cards: $7.99/mo, $39.99/yr, Save 58%, flagged isFallback.
+  assert.ok(purchasesSrc.includes('PRO_FALLBACK_PRICES'));
+  assert.ok(/\$7\.99/.test(purchasesSrc) && /\$39\.99/.test(purchasesSrc));
+  assert.ok(/savingsPercent:\s*58/.test(purchasesSrc));
+  assert.ok(purchasesSrc.includes('getFallbackOfferings()'));
+  assert.ok(purchasesSrc.includes('isFallback: true'));
+  assert.ok(purchasesSrc.includes('isFallback: false'));
+
+  // Paywall renders price cards (live or fallback), retries, and keeps Restore Purchases.
+  assert.ok(paywallSrc.includes('isFallbackOfferings'));
+  assert.ok(paywallSrc.includes('OFFERINGS_MESSAGES.fallbackNotice'));
+  assert.ok(paywallSrc.includes('Try Live Prices'));
   assert.ok(paywallSrc.includes('getOfferings()'));
   assert.ok(paywallSrc.includes('handleRetryOfferings'));
+  assert.ok(paywallSrc.includes('Restore Purchases'));
+  assert.ok(purchasesSrc.includes('OFFERINGS_MESSAGES.storeNotReady'));
   assert.ok(purchasesSrc.includes("status: 'unavailable'"));
 });
 

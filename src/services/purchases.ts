@@ -42,8 +42,10 @@ export interface PlanOffer {
   periodShort: 'mo' | 'yr';
   /** Monthly equivalent shown under the annual plan, derived from the live store price. */
   perMonthString: string;
-  /** RevenueCat package ready for purchasePackage(). */
-  package: PurchasesPackage;
+  /** RevenueCat package ready for purchasePackage(). Null for standard fallback cards. */
+  package: PurchasesPackage | null;
+  /** True for the standard $7.99 / $39.99 cards shown when live StoreKit data is unavailable. */
+  isFallback: boolean;
 }
 
 export interface ReadyOfferings {
@@ -52,6 +54,8 @@ export interface ReadyOfferings {
   yearly: PlanOffer;
   /** Annual savings percentage computed from live prices, when both plans are available. */
   savingsPercent: number | null;
+  /** True when these are the standard fallback cards instead of live App Store prices. */
+  isFallback: boolean;
 }
 
 export interface UnavailableOfferings {
@@ -98,6 +102,26 @@ export const RESTORE_MESSAGES = {
   failed: "Couldn't restore purchases right now. Please try again.",
 } as const;
 
+/**
+ * Standard plan cards used as a safety net when StoreKit / RevenueCat cannot
+ * return live prices (offline, flaky network, or the Paid Applications
+ * agreement still processing). Live localized prices always win when available.
+ */
+export const PRO_FALLBACK_PRICES = {
+  monthly: {
+    price: 7.99,
+    priceString: '$7.99',
+    currencyCode: 'USD',
+  },
+  yearly: {
+    price: 39.99,
+    priceString: '$39.99',
+    currencyCode: 'USD',
+    perMonthString: '$3.33',
+    savingsPercent: 58,
+  },
+} as const;
+
 export const OFFERINGS_MESSAGES = {
   webOnly:
     'Subscription plans are available in the SayItForMe iOS app. Open the app on your iPhone to see local App Store pricing.',
@@ -106,6 +130,10 @@ export const OFFERINGS_MESSAGES = {
     "Subscription plans aren't available in the App Store right now. Please try again in a moment.",
   incomplete:
     "We couldn't load both subscription plans from the App Store. Please try again in a moment.",
+  fallbackNotice:
+    'Showing standard prices. Live App Store pricing will appear once the store is ready.',
+  storeNotReady:
+    "The App Store isn't ready for purchases just now. Please try again in a moment, or tap Restore Purchases if you already subscribed.",
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -388,14 +416,49 @@ function offerFromPackage(planType: PlanType, pkg: PurchasesPackage): PlanOffer 
     periodShort: planType === 'monthly' ? 'mo' : 'yr',
     perMonthString,
     package: pkg,
+    isFallback: false,
+  };
+}
+
+/** Standard fallback cards (no live package attached): $7.99/mo, $39.99/yr, Save 58%. */
+export function getFallbackOfferings(): ReadyOfferings {
+  const monthly = PRO_FALLBACK_PRICES.monthly;
+  const yearly = PRO_FALLBACK_PRICES.yearly;
+  return {
+    status: 'ready',
+    isFallback: true,
+    savingsPercent: yearly.savingsPercent,
+    monthly: {
+      planType: 'monthly',
+      productId: PRO_PRODUCT_IDS.monthly,
+      priceString: monthly.priceString,
+      price: monthly.price,
+      currencyCode: monthly.currencyCode,
+      periodShort: 'mo',
+      perMonthString: monthly.priceString,
+      package: null,
+      isFallback: true,
+    },
+    yearly: {
+      planType: 'yearly',
+      productId: PRO_PRODUCT_IDS.yearly,
+      priceString: yearly.priceString,
+      price: yearly.price,
+      currencyCode: yearly.currencyCode,
+      periodShort: 'yr',
+      perMonthString: yearly.perMonthString,
+      package: null,
+      isFallback: true,
+    },
   };
 }
 
 /**
  * Loads live monthly / yearly prices from RevenueCat (StoreKit-localized).
- * No hardcoded prices are ever shown: if the store cannot be reached, has no
- * active offering, or is missing either plan, the caller receives a clear,
- * retryable error instead of a fake number.
+ * Live localized prices always win. When the store cannot be reached, has no
+ * active offering yet, or is still waiting on the Paid Applications agreement,
+ * the two standard fallback cards are returned instead of hiding the pricing
+ * section entirely.
  */
 export async function getOfferings(): Promise<OfferingsResult> {
   if (!isNativePurchasesAvailable()) {
@@ -406,7 +469,7 @@ export async function getOfferings(): Promise<OfferingsResult> {
     const ready = await initPurchases();
     const rc = await loadRevenueCat();
     if (!ready || !rc || !configured) {
-      return unavailableOfferings(OFFERINGS_MESSAGES.loadFailed, true);
+      return getFallbackOfferings();
     }
 
     const offerings = await rc.Purchases.getOfferings();
@@ -414,7 +477,7 @@ export async function getOfferings(): Promise<OfferingsResult> {
       offerings.current ??
       (offerings.all ? Object.values(offerings.all)[0] ?? null : null);
     if (!current) {
-      return unavailableOfferings(OFFERINGS_MESSAGES.noPlans, true);
+      return getFallbackOfferings();
     }
 
     const monthlyPackage = findPackage(current, 'monthly');
@@ -423,19 +486,20 @@ export async function getOfferings(): Promise<OfferingsResult> {
     const yearly = yearlyPackage ? offerFromPackage('yearly', yearlyPackage) : null;
 
     if (!monthly || !yearly) {
-      return unavailableOfferings(OFFERINGS_MESSAGES.incomplete, true);
+      return getFallbackOfferings();
     }
 
     const rawSavings = Math.round((1 - yearly.price / (monthly.price * 12)) * 100);
     return {
       status: 'ready',
+      isFallback: false,
       monthly,
       yearly,
       savingsPercent: rawSavings > 0 ? rawSavings : null,
     };
   } catch (error) {
-    console.warn('[purchases] Failed to load live App Store offerings.', error);
-    return unavailableOfferings(OFFERINGS_MESSAGES.loadFailed, true);
+    console.warn('[purchases] Failed to load live App Store offerings; using standard fallback cards.', error);
+    return getFallbackOfferings();
   }
 }
 
@@ -543,11 +607,14 @@ export async function purchasePackage(planType: PlanType): Promise<PurchaseResul
     }
 
     const offerings = await getOfferings();
-    if (offerings.status !== 'ready') {
+    if (offerings.status !== 'ready' || offerings.isFallback) {
       return {
         status: 'unavailable',
         isPro: getProStatus(),
-        message: offerings.message,
+        message:
+          offerings.status === 'ready'
+            ? OFFERINGS_MESSAGES.storeNotReady
+            : offerings.message,
       };
     }
     const pkg = offerings[planType].package;
@@ -555,7 +622,7 @@ export async function purchasePackage(planType: PlanType): Promise<PurchaseResul
       return {
         status: 'unavailable',
         isPro: getProStatus(),
-        message: 'This plan is not available in the App Store right now. Please try again later.',
+        message: OFFERINGS_MESSAGES.storeNotReady,
       };
     }
 
