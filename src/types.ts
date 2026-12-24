@@ -21,6 +21,7 @@ export interface GenerateRequestBody {
   tone: ToneType;       // polite | firm | assertive
   replyLanguage?: string; // 'auto' (follow input language) or a chosen language name such as 'English' / 'Chinese' / 'Italiano'
   history?: ChatMessage[]; // Optional prior negotiation turns
+  isFollowUp?: boolean; // true on multi-turn follow-ups (deep reasoning budget), false on the first round
 }
 
 export interface ReplyOption {

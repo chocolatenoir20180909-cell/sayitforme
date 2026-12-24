@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#FAF7F2" />
+  <title>SayItForMe — Support &amp; FAQ</title>
+  <style>
+    :root {
+      --cream: #FAF7F2;
+      --ink: #0F172A;
+      --muted: #475569;
+      --mustard: #FACC15;
+      --caramel: #EA580C;
+      --mint: #D1FAE5;
+      --mint-ink: #065F46;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 24px) max(18px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 48px) max(18px, env(safe-area-inset-left));
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+    .back:active { transform: translate(2px, 2px); box-shadow: none; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--mustard);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 12px;
+      box-shadow: 2px 2px 0 var(--ink);
+      white-space: nowrap;
+    }
+    header.hero {
+      background: #FFFFFF;
+      border: 2px solid var(--ink);
+      border-radius: 20px;
+      padding: 22px 20px;
+      box-shadow: 4px 4px 0 var(--ink);
+      margin-bottom: 18px;
+    }
+    header.hero h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    header.hero p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .contact {
+      background: var(--mint);
+      color: var(--mint-ink);
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 16px 16px 15px;
+      box-shadow: 3px 3px 0 var(--ink);
+      margin-bottom: 18px;
+    }
+    .contact h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+    .contact p {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .contact p span {
+      display: block;
+      margin-top: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--mint-ink);
+    }
+    .mail-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 11px;
+      padding: 9px 15px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13px;
+      box-shadow: 2px 2px 0 var(--ink);
+      word-break: break-all;
+    }
+    .mail-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+    .card {
+      background: #FFFFFF;
+      border: 2px solid var(--ink);
+      border-radius: 18px;
+      padding: 18px 18px 16px;
+      box-shadow: 3px 3px 0 var(--ink);
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 8px;
+      font-size: 16px;
+      line-height: 1.3;
+    }
+    .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: var(--mustard);
+      border: 2px solid var(--ink);
+      box-shadow: 1px 1px 0 var(--ink);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .card p {
+      margin: 8px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .card p strong { color: var(--ink); }
+    .card ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    .card li { margin: 5px 0; }
+    .card li strong { color: var(--ink); }
+    .note {
+      background: var(--cream);
+      border: 2px dashed var(--ink);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-top: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .faq {
+      background: #FFFFFF;
+      border: 2px solid var(--ink);
+      border-radius: 18px;
+      padding: 0;
+      box-shadow: 3px 3px 0 var(--ink);
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .faq details { border-top: 2px dashed rgba(15, 23, 42, 0.18); }
+    .faq details:first-child { border-top: none; }
+    .faq summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 15px 16px;
+      font-size: 14.5px;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary .qnum {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      border-radius: 9px;
+      background: var(--mustard);
+      border: 2px solid var(--ink);
+      box-shadow: 1px 1px 0 var(--ink);
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .faq summary .qtext { flex: 1 1 auto; padding-top: 1px; }
+    .faq summary .chev {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      background: var(--cream);
+      font-size: 13px;
+      font-weight: 800;
+      transition: transform 160ms ease;
+    }
+    .faq details[open] summary .chev { transform: rotate(45deg); }
+    .faq .answer {
+      padding: 0 16px 16px 52px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .faq .answer p { margin: 0 0 8px; }
+    .faq .answer p:last-child { margin-bottom: 0; }
+    .faq .answer strong { color: var(--ink); }
+    .faq .answer code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: var(--cream);
+      border: 1.5px solid rgba(15, 23, 42, 0.25);
+      border-radius: 6px;
+      padding: 1px 5px;
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .link-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 20px 0 0;
+    }
+    .link-card {
+      flex: 1 1 180px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 13px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13.5px;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .link-card:active { transform: translate(3px, 3px); box-shadow: none; }
+    a.inline {
+      color: var(--caramel);
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    footer .disclaimer {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: #FFFFFF;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 11.5px;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="back" href="./">← Back to SayItForMe</a>
+      <span class="badge">💬 Support &amp; FAQ</span>
+    </div>
+
+    <header class="hero">
+      <h1>Support &amp; FAQ</h1>
+      <p>SayItForMe · Say what I really mean.</p>
+      <p>Communication &amp; Negotiation Coach for iOS</p>
+    </header>
+
+    <section class="contact">
+      <h2>Need a hand?</h2>
+      <p>
+        Email us anytime at
+        <a class="inline" href="mailto:sayitformesupport@gmail.com?subject=SayItForMe%20Support">sayitformesupport@gmail.com</a>
+        (we typically reply within 24–48 hours).
+      </p>
+      <a class="mail-btn" href="mailto:sayitformesupport@gmail.com?subject=SayItForMe%20Support">✉ sayitformesupport@gmail.com</a>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">★</span> Frequently Asked Questions</h2>
+      <p>Quick answers to the most common questions about subscriptions, privacy, and reporting a reply. Tap a question to expand it.</p>
+    </section>
+
+    <div class="faq">
+      <details open>
+        <summary>
+          <span class="qnum">1</span>
+          <span class="qtext">How do I cancel my subscription?</span>
+          <span class="chev" aria-hidden="true">+</span>
+        </summary>
+        <div class="answer">
+          <p>
+            Open your iPhone <strong>Settings</strong>, tap <strong>[Your Name]</strong>, then
+            <strong>Subscriptions</strong>, and select <strong>SayItForMe</strong>. From there you can
+            manage or cancel your plan at any time.
+          </p>
+          <p>
+            To avoid being charged for the next period, cancel at least <strong>24 hours before the
+            current period ends</strong>. Deleting the app does not cancel an active subscription.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span class="qnum">2</span>
+          <span class="qtext">How do I restore my purchase on a new device?</span>
+          <span class="chev" aria-hidden="true">+</span>
+        </summary>
+        <div class="answer">
+          <p>
+            Install SayItForMe on the new device, sign in with the <strong>same Apple ID</strong> you
+            used to subscribe, and open the subscription screen (or Settings). Tap
+            <strong>Restore Purchases</strong> — your plan is synced back immediately.
+          </p>
+          <p>
+            If nothing is restored, make sure you are connected to the internet and using the
+            original Apple ID, then try again or email us at
+            <a class="inline" href="mailto:sayitformesupport@gmail.com?subject=SayItForMe%20Restore%20Purchase">sayitformesupport@gmail.com</a>.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span class="qnum">3</span>
+          <span class="qtext">Are my screenshots or chats saved anywhere?</span>
+          <span class="chev" aria-hidden="true">+</span>
+        </summary>
+        <div class="answer">
+          <p>
+            <strong>No.</strong> Screenshots are compressed locally on your device and sent only to
+            generate the reply on your screen; they are <strong>never stored on any cloud server or
+            database</strong>, and chat content is not kept remotely either.
+          </p>
+          <p>
+            <strong>Saved Scripts</strong> and the <strong>Savings Log</strong> live only in your
+            device&apos;s local storage. You can clear them at any time in
+            <strong>Settings &gt; Reset Local Data</strong>.
+          </p>
+        </div>
+      </details>
+
+      <details>
+        <summary>
+          <span class="qnum">4</span>
+          <span class="qtext">How do I report an AI-generated reply?</span>
+          <span class="chev" aria-hidden="true">+</span>
+        </summary>
+        <div class="answer">
+          <p>
+            Tap the <strong>Report</strong> button on the reply card. That reply is hidden locally
+            right away so it stays out of your way.
+          </p>
+          <p>
+            In the report dialog you can also choose <strong>Email Support to Report</strong> to
+            send us feedback — your mail app opens with only the scene and the reason you picked. No
+            screenshot, original message, or generated reply is attached.
+          </p>
+        </div>
+      </details>
+    </div>
+
+    <section class="card">
+      <h2><span class="num">✉</span> Still need help?</h2>
+      <p>
+        If your question is not covered above, email us anytime at
+        <a class="inline" href="mailto:sayitformesupport@gmail.com?subject=SayItForMe%20Support">sayitformesupport@gmail.com</a>
+        (we typically reply within 24–48 hours). Including your device model and iOS version helps
+        us help you faster.
+      </p>
+      <div class="note">
+        Tip: screenshots of an error message are welcome, but please never send passwords, Apple ID
+        credentials, or payment details by email.
+      </div>
+    </section>
+
+    <nav class="link-row" aria-label="Policy pages">
+      <a class="link-card" href="/privacy.html">🔒 Privacy Policy</a>
+      <a class="link-card" href="/terms.html">📄 Terms of Use</a>
+    </nav>
+
+    <footer>
+      <div>SayItForMe v1.0.0 · Support &amp; FAQ · Updated December 24, 2026</div>
+      <div class="disclaimer">For communication reference only. Not legal or financial advice.</div>
+    </footer>
+  </div>
+</body>
+</html>

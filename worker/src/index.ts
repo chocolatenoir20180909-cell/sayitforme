@@ -23,18 +23,22 @@ export interface Env {
 
 /**
  * Cross-generation 3-model relay chain.
- * 1) gemini-3-flash-preview — primary, warm-up friendly 7s budget
+ * 1) gemini-3-flash-preview — primary, 4.5s budget; thinkingLevel is "low" for quick
+ *    first-round text replies (<= 350 chars) and "medium" for follow-ups, long text,
+ *    or screenshots so hard cases still get real reasoning.
  * 2) gemini-flash-lite-latest — backup; omits thinkingConfig entirely (400 otherwise), 5s, one fast 503 retry
- * 3) gemini-3.1-flash-lite — final safety net, 5s
+ * 3) gemini-3.1-flash-lite — final safety net, 5s, thinkingBudget 0
  */
 const DEFAULT_PRIMARY_MODEL = 'gemini-3-flash-preview';
 const DEFAULT_BACKUP_MODEL = 'gemini-flash-lite-latest';
 const DEFAULT_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 
+type ThinkingMode = 'level' | 'omit' | 'budget0';
+
 interface ModelStep {
   model: string;
   timeoutMs: number;
-  omitThinking: boolean;
+  thinkingMode: ThinkingMode;
   retryOn503: boolean;
 }
 
@@ -42,32 +46,33 @@ function buildModelChain(env: Env): ModelStep[] {
   const rawSteps: ModelStep[] = [
     {
       model: (env.GEMINI_MODEL || DEFAULT_PRIMARY_MODEL).trim(),
-      timeoutMs: 7000,
-      omitThinking: false,
+      timeoutMs: 4500,
+      thinkingMode: 'level',
       retryOn503: false,
     },
     {
       model: (env.GEMINI_BACKUP_MODEL || DEFAULT_BACKUP_MODEL).trim(),
       timeoutMs: 5000,
-      omitThinking: true,
+      thinkingMode: 'omit',
       retryOn503: true,
     },
     {
       model: (env.FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL).trim(),
       timeoutMs: 5000,
-      omitThinking: false,
+      thinkingMode: 'budget0',
       retryOn503: false,
     },
-  ].filter((step) => step.model.length > 0);
+  ];
 
   const seen = new Set<string>();
   const chain: ModelStep[] = [];
   for (const step of rawSteps) {
+    if (!step.model) continue;
     if (seen.has(step.model)) continue;
     seen.add(step.model);
     // The flash-lite-latest generation rejects reasoning config with 400 — always omit it there.
-    const omitThinking = step.omitThinking || /flash-lite-latest/i.test(step.model);
-    chain.push({ ...step, omitThinking });
+    const thinkingMode: ThinkingMode = /flash-lite-latest/i.test(step.model) ? 'omit' : step.thinkingMode;
+    chain.push({ ...step, thinkingMode });
   }
   return chain;
 }
@@ -75,16 +80,21 @@ function buildModelChain(env: Env): ModelStep[] {
 function buildGeminiPayload(
   systemPrompt: string,
   contentsParts: Array<Record<string, unknown>>,
-  omitThinking: boolean
+  thinkingMode: ThinkingMode,
+  deepThinking: boolean
 ): Record<string, unknown> {
   const generationConfig: Record<string, unknown> = {
     responseMimeType: 'application/json',
     temperature: 0.8,
   };
-  if (!omitThinking) {
-    // Disable deep thinking so plain-text drafting returns in 1-5s instead of 15-30s.
+  if (thinkingMode === 'level') {
+    // Quick first-round drafts run "low" (fast); follow-ups / long notes / screenshots run "medium".
+    generationConfig.thinkingConfig = { thinkingLevel: deepThinking ? 'medium' : 'low' };
+  } else if (thinkingMode === 'budget0') {
+    // Disable deep thinking on the lite safety net so plain-text drafting returns in 1-5s.
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
+  // thinkingMode === 'omit': no thinkingConfig key at all.
   return {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: [{ role: 'user', parts: contentsParts }],
@@ -161,8 +171,10 @@ interface DetectedLanguage {
 }
 
 const DETECT_LANGUAGE_MODEL = 'gemini-3.1-flash-lite';
-const DETECT_LANGUAGE_TIMEOUT_MS = 1500;
-const DETECT_LANGUAGE_ATTEMPTS = 2;
+// One probe normally returns in ~1.2-2.8s. Give a single attempt 3500ms and do
+// not stack retries: extra attempts would only push past the frontend's 4.5s
+// ceiling. The frontend also has a local bilingual fallback if this returns [].
+const DETECT_LANGUAGE_TIMEOUT_MS = 3500;
 
 const DETECT_LANGUAGE_PROMPT = `Detect every natural human language actually written in the user's text. Return only JSON: {"languages":[{"name":"<English name>","nativeName":"<the language's own name in its own script>"}]}. List each language that appears in real words or phrases (ignore brands, person names, URLs, numbers, emojis). Works for any language and any mix of 1-4 languages, including same-script mixes. Order by share of the text, largest first, max 4. Return {"languages":[]} if no clear language. Never translate or answer.`;
 
@@ -210,38 +222,35 @@ async function detectInputLanguages(apiKey: string, text: string): Promise<Detec
     },
   };
 
-  for (let attempt = 0; attempt < DETECT_LANGUAGE_ATTEMPTS; attempt++) {
+  try {
+    const response = await fetch(detectUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(DETECT_LANGUAGE_TIMEOUT_MS),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as any;
+    const candidate = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (typeof candidate !== 'string' || !candidate.trim()) return [];
+    const cleaned = candidate
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+    let parsed: any;
     try {
-      const response = await fetch(detectUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(DETECT_LANGUAGE_TIMEOUT_MS),
-      });
-      if (!response.ok) continue;
-      const data = (await response.json()) as any;
-      const candidate = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (typeof candidate !== 'string' || !candidate.trim()) continue;
-      const cleaned = candidate
-        .replace(/^```json\s*/i, '')
-        .replace(/^```\s*/i, '')
-        .replace(/\s*```$/, '')
-        .trim();
-      let parsed: any;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch {
-        continue;
-      }
-      const rawList = Array.isArray(parsed) ? parsed : parsed?.languages ?? parsed?.items ?? [];
-      return normalizeDetectedLanguages(rawList);
+      parsed = JSON.parse(cleaned);
     } catch {
-      // Timeout or network hiccup: one more quick attempt before giving up.
-      continue;
+      return [];
     }
+    const rawList = Array.isArray(parsed) ? parsed : parsed?.languages ?? parsed?.items ?? [];
+    return normalizeDetectedLanguages(rawList);
+  } catch {
+    // Timeout or network error: an empty list lets the frontend use its local
+    // bilingual fallback or proceed in auto mode.
+    return [];
   }
-  // Best-effort helper: an empty list just means generation proceeds in auto mode.
-  return [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -446,6 +455,12 @@ export default {
 
         const hasImage = Boolean(imageBase64 && imageBase64.trim().length > 0);
         const hasHistory = Boolean(history && history.length > 0);
+        const isFollowUp = body.isFollowUp === true;
+        const textLength = typeof text === 'string' ? text.trim().length : 0;
+        // Smart dual-tier reasoning: first-round short plain text stays "low" (2-3s);
+        // follow-ups, long notes (> 350 chars), or screenshots get "medium" depth.
+        const deepThinking = isFollowUp || textLength > 350 || hasImage;
+        const thinkingProfile = deepThinking ? 'medium' : 'low';
 
         const systemPrompt = buildSystemPrompt(scene, tone, hasHistory, replyLanguage);
         const userPrompt = buildUserPrompt(text, hasImage, history, replyLanguage);
@@ -466,10 +481,12 @@ export default {
 
         const modelChain = buildModelChain(env);
         let geminiResponse: Response | null = null;
+        let usedModel = '';
+        let usedThinkingProfile = '';
 
         outer: for (const step of modelChain) {
           const geminiApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${step.model}:generateContent?key=${apiKey}`;
-          const payload = buildGeminiPayload(systemPrompt, contentsParts, step.omitThinking);
+          const payload = buildGeminiPayload(systemPrompt, contentsParts, step.thinkingMode, deepThinking);
           const maxAttempts = step.retryOn503 ? 2 : 1;
 
           for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -483,6 +500,13 @@ export default {
 
               if (response.ok) {
                 geminiResponse = response;
+                usedModel = step.model;
+                usedThinkingProfile =
+                  step.thinkingMode === 'level'
+                    ? thinkingProfile
+                    : step.thinkingMode === 'omit'
+                      ? 'omitted'
+                      : 'budget-0';
                 break outer;
               }
 
@@ -631,7 +655,12 @@ export default {
           options: parsedJson.options as [ReplyOption, ReplyOption, ReplyOption],
         };
 
-        return jsonResponse(responseBody, 200);
+        // Non-breaking diagnostics (handy for curl verification of the thinking tier used).
+        const successResponse = jsonResponse(responseBody, 200);
+        successResponse.headers.set('X-Model-Used', usedModel);
+        successResponse.headers.set('X-Thinking-Profile', usedThinkingProfile);
+        successResponse.headers.set('X-Thinking-Tier', thinkingProfile);
+        return successResponse;
       } catch (err) {
         return errorResponse(
           'An unexpected error occurred while processing the request.',

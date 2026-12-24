@@ -3,16 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#F4F1EA" />
+    <meta name="theme-color" content="#FAF7F2" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SayItForMe" />
     <meta name="format-detection" content="telephone=no" />
     <title>SayItForMe - AI Communication & Negotiation Coach</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
       html, body {
         background-color: #FAF7F2;
@@ -23,46 +25,188 @@
         min-height: 100dvh;
         background-color: #FAF7F2;
       }
+
+      /* ---------- Dynamic brand splash (shared by index.html static frame & App.tsx splashOverlay) ---------- */
       .sifm-splash {
-        min-height: 100vh;
-        min-height: 100dvh;
+        --splash-elapsed: 0ms;
+        position: fixed;
+        inset: 0;
+        z-index: 120;
         width: 100%;
+        height: 100vh;
+        height: 100dvh;
         background-color: #FAF7F2;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 16px;
         box-sizing: border-box;
-        padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);
+        padding: calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 16vh + 24px);
         font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-        color: #1C1917;
+        color: #0F172A;
+        overflow: hidden;
+        opacity: 1;
+        transition: opacity 250ms ease-out;
+        -webkit-user-select: none;
+        user-select: none;
       }
-      .sifm-splash-icon {
-        width: 112px;
-        height: 112px;
-        display: block;
-        border-radius: 26px;
-        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+      .sifm-splash--fading {
+        opacity: 0;
+        pointer-events: none;
       }
-      .sifm-splash-word {
+      .sifm-splash__stage {
+        width: 100%;
+        max-width: 340px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .sifm-splash__slogan {
         margin: 0;
-        padding: 0 8px;
         text-align: center;
-        font-size: 15px;
-        line-height: 1.35;
-        font-weight: 800;
-        letter-spacing: -0.01em;
-        color: #1C1917;
+        font-size: 25px;
+        line-height: 1.12;
+        font-weight: 900;
+        letter-spacing: -0.025em;
+        color: #EA580C;
+        animation: sifm-slogan-float 430ms cubic-bezier(0.22, 0.85, 0.3, 1) both;
+        animation-delay: calc(250ms - var(--splash-elapsed));
+        will-change: transform, opacity;
+      }
+      .sifm-splash__line {
+        display: block;
+      }
+      .sifm-splash__underline {
+        display: block;
+        width: 198px;
+        height: 24px;
+        margin: 7px auto 10px;
+        overflow: visible;
+      }
+      .sifm-splash__stroke {
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        opacity: 0;
+        animation: sifm-underline-draw 340ms cubic-bezier(0.42, 0, 0.3, 1) both;
+      }
+      .sifm-splash__stroke--yellow {
+        stroke: #FACC15;
+        stroke-width: 5.6px;
+        animation-delay: calc(430ms - var(--splash-elapsed));
+      }
+      .sifm-splash__stroke--ink {
+        stroke: #0F172A;
+        stroke-width: 3.4px;
+        animation-delay: calc(545ms - var(--splash-elapsed));
+        animation-duration: 270ms;
+      }
+      .sifm-splash__mouth-wrap {
+        position: relative;
+        width: 172px;
+        height: 172px;
+        margin: 0 auto 6px;
+      }
+      .sifm-splash__mouth {
+        display: block;
+        width: 172px;
+        height: 172px;
+        object-fit: contain;
+        pointer-events: none;
+        transform-origin: 50% 50%;
+        animation: sifm-mouth-pop 560ms cubic-bezier(0.22, 0.9, 0.3, 1) both;
+        animation-delay: calc(0ms - var(--splash-elapsed));
+        will-change: transform, opacity;
+      }
+      .sifm-splash__waves {
+        position: absolute;
+        top: 36px;
+        right: -14px;
+        width: 36px;
+        height: 52px;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .sifm-splash__wave {
+        fill: none;
+        stroke: #0F172A;
+        stroke-width: 3.2px;
+        stroke-linecap: round;
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: left center;
+        animation: sifm-wave-pop 280ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+      }
+      .sifm-splash__wave--1 { animation-delay: calc(50ms - var(--splash-elapsed)); }
+      .sifm-splash__wave--2 { animation-delay: calc(110ms - var(--splash-elapsed)); }
+      .sifm-splash__wave--3 { animation-delay: calc(170ms - var(--splash-elapsed)); }
+      .sifm-splash__title {
+        margin: 2px 0 0;
+        text-align: center;
+        font-size: 28px;
+        line-height: 1.1;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: #0F172A;
+        animation: sifm-title-in 360ms cubic-bezier(0.22, 0.85, 0.3, 1) both;
+        animation-delay: calc(500ms - var(--splash-elapsed));
+        will-change: transform, opacity;
+      }
+
+      @keyframes sifm-mouth-pop {
+        0%   { opacity: 0; transform: scale(0.32) rotate(-4deg); }
+        52%  { opacity: 1; transform: scale(1.08) rotate(1.2deg); }
+        72%  { transform: scale(0.965) rotate(-0.6deg); }
+        86%  { transform: scale(1.015) rotate(0.2deg); }
+        100% { opacity: 1; transform: scale(1) rotate(0deg); }
+      }
+      @keyframes sifm-wave-pop {
+        0%   { opacity: 0; transform: scale(0.2) translateX(-5px); }
+        70%  { opacity: 1; transform: scale(1.18) translateX(1px); }
+        100% { opacity: 1; transform: scale(1) translateX(0); }
+      }
+      @keyframes sifm-slogan-float {
+        0%   { opacity: 0; transform: translateY(13px); }
+        60%  { opacity: 1; }
+        100% { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes sifm-underline-draw {
+        0%   { stroke-dashoffset: 1; opacity: 0; }
+        1%   { opacity: 1; }
+        100% { stroke-dashoffset: 0; opacity: 1; }
+      }
+      @keyframes sifm-title-in {
+        0%   { opacity: 0; transform: translateY(8px) scale(0.98); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
       }
     </style>
   </head>
   <body style="background-color: #FAF7F2; margin: 0;" class="bg-[#FAF7F2] text-[#0F172A] antialiased selection:bg-[#EA580C] selection:text-white min-h-screen overflow-x-hidden">
     <div id="root">
       <div class="sifm-splash" role="status" aria-label="SayItForMe is loading">
-        <img class="sifm-splash-icon" src="/splash-icon.png" width="112" height="112" alt="" aria-hidden="true" />
-        <p class="sifm-splash-word">SayItForMe · Say what I really mean.</p>
+        <div class="sifm-splash__stage">
+          <p class="sifm-splash__slogan">
+            <span class="sifm-splash__line">Say what I</span>
+            <span class="sifm-splash__line">really mean.</span>
+          </p>
+          <svg class="sifm-splash__underline" viewBox="0 0 198 24" aria-hidden="true">
+            <path class="sifm-splash__stroke sifm-splash__stroke--yellow" pathLength="1" d="M6 10 C 52 3.5, 130 3.5, 192 8.5" />
+            <path class="sifm-splash__stroke sifm-splash__stroke--ink" pathLength="1" d="M40 18.5 C 78 15, 120 14.5, 158 16.8" />
+          </svg>
+          <div class="sifm-splash__mouth-wrap">
+            <img class="sifm-splash__mouth" src="/splash-mouth.png" width="172" height="172" alt="" aria-hidden="true" draggable="false" />
+            <svg class="sifm-splash__waves" viewBox="0 0 36 52" aria-hidden="true">
+              <path class="sifm-splash__wave sifm-splash__wave--1" d="M4 14 L27 5" />
+              <path class="sifm-splash__wave sifm-splash__wave--2" d="M3 27 L32 22" />
+              <path class="sifm-splash__wave sifm-splash__wave--3" d="M5 39 L27 43" />
+            </svg>
+          </div>
+          <div class="sifm-splash__title">SayItForMe</div>
+        </div>
       </div>
+      <script>window.__sifmSplashStart = performance.now();</script>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

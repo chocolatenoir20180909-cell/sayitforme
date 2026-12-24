@@ -24,3 +24,6 @@ worker/.dev.vars
 .DS_Store
 *.log
 .workbuddy/
+
+# app-generated note files (process notes, not project assets)
+*.miora

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import type { FC, ChangeEvent } from 'react';
+import type { FC, ChangeEvent, CSSProperties } from 'react';
 import {
   ArrowLeft,
   Copy,
@@ -599,13 +599,20 @@ export default function App() {
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
+  /* Elapsed time since the static index.html splash first started animating, so the
+     hand-off to this overlay continues the exact same CSS timeline with zero jump. */
+  const [splashStartOffset] = useState<number>(() => {
+    const startedAt = (window as unknown as { __sifmSplashStart?: number }).__sifmSplashStart;
+    return typeof startedAt === 'number' ? Math.max(0, performance.now() - startedAt) : 0;
+  });
 
-  // Brand splash: wait until local user state + initial route are hydrated,
-  // hold for 400ms, then fade out over 250ms and unmount.
+  // Brand splash: 0.0s mouth pop-in + sound waves, 0.25s slogan float + marker underlines,
+  // starts fading at 1150ms, finishes the 250ms fade-out and unmounts at ~1.4s total.
   useEffect(() => {
-    const holdTimer = window.setTimeout(() => setSplashPhase('fading'), 400);
+    const remaining = Math.max(0, 1150 - splashStartOffset);
+    const holdTimer = window.setTimeout(() => setSplashPhase('fading'), remaining);
     return () => window.clearTimeout(holdTimer);
-  }, []);
+  }, [splashStartOffset]);
 
   useEffect(() => {
     if (splashPhase !== 'fading') return;
@@ -792,6 +799,7 @@ export default function App() {
         imageBase64,
         scene,
         tone,
+        isFollowUp: false,
         ...(chosenLanguage ? { replyLanguage: chosenLanguage } : {}),
       };
       const data = await requestStrategies(payload);
@@ -909,6 +917,7 @@ export default function App() {
         scene: currentRound.scene,
         tone: currentRound.tone,
         history,
+        isFollowUp: true,
         ...(followedLanguage ? { replyLanguage: followedLanguage } : {}),
       };
 
@@ -1187,25 +1196,51 @@ export default function App() {
 
   /* ---- early return: onboarding ---- */
 
+  const splashStyle = { '--splash-elapsed': `${splashStartOffset}ms` } as CSSProperties;
+
   const splashOverlay =
     splashPhase === 'hidden' ? null : (
       <div
-        aria-hidden="true"
-        className={`fixed inset-0 z-[120] flex flex-col items-center justify-center gap-4 bg-[#FAF7F2] transition-opacity duration-[250ms] ease-out ${
-          splashPhase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
-        }`}
+        role="status"
+        aria-label="SayItForMe is loading"
+        className={`sifm-splash${splashPhase === 'fading' ? ' sifm-splash--fading' : ''}`}
+        style={splashStyle}
       >
-        <img
-          src="/splash-icon.png"
-          alt=""
-          width={112}
-          height={112}
-          draggable={false}
-          className="h-28 w-28 select-none rounded-[26px] shadow-[0_12px_28px_rgba(15,23,42,0.14)]"
-        />
-        <p className="px-6 text-center text-[15px] font-extrabold tracking-[-0.01em] text-[#1C1917]">
-          SayItForMe · Say what I really mean.
-        </p>
+        <div className="sifm-splash__stage">
+          <p className="sifm-splash__slogan">
+            <span className="sifm-splash__line">Say what I</span>
+            <span className="sifm-splash__line">really mean.</span>
+          </p>
+          <svg className="sifm-splash__underline" viewBox="0 0 198 24" aria-hidden="true">
+            <path
+              className="sifm-splash__stroke sifm-splash__stroke--yellow"
+              pathLength={1}
+              d="M6 10 C 52 3.5, 130 3.5, 192 8.5"
+            />
+            <path
+              className="sifm-splash__stroke sifm-splash__stroke--ink"
+              pathLength={1}
+              d="M40 18.5 C 78 15, 120 14.5, 158 16.8"
+            />
+          </svg>
+          <div className="sifm-splash__mouth-wrap">
+            <img
+              className="sifm-splash__mouth"
+              src="/splash-mouth.png"
+              alt=""
+              width={172}
+              height={172}
+              draggable={false}
+              aria-hidden="true"
+            />
+            <svg className="sifm-splash__waves" viewBox="0 0 36 52" aria-hidden="true">
+              <path className="sifm-splash__wave sifm-splash__wave--1" d="M4 14 L27 5" />
+              <path className="sifm-splash__wave sifm-splash__wave--2" d="M3 27 L32 22" />
+              <path className="sifm-splash__wave sifm-splash__wave--3" d="M5 39 L27 43" />
+            </svg>
+          </div>
+          <div className="sifm-splash__title">SayItForMe</div>
+        </div>
       </div>
     );
 
