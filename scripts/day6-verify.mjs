@@ -24,7 +24,7 @@ await build({
   logLevel: 'silent',
   define: {
     'import.meta.env.VITE_API_BASE_URL': JSON.stringify(
-      'https://sayitforme-worker.sayitforme.workers.dev/api/generate'
+      'https://sayitforme.pages.dev/api/generate'
     ),
   },
 });
@@ -430,7 +430,7 @@ await test('valid reply resolves and posts to the production Worker URL', async 
   const data = await api.generateResponse(TEXT_PAYLOAD);
   assert.deepEqual(data, VALID_REPLY);
   assert.equal(fetchCalls.length, 1);
-  assert.equal(fetchCalls[0].url, 'https://sayitforme-worker.sayitforme.workers.dev/api/generate');
+  assert.equal(fetchCalls[0].url, 'https://sayitforme.pages.dev/api/generate');
   assert.equal(fetchCalls[0].init.method, 'POST');
   assert.ok(fetchCalls[0].init.signal, 'AbortController signal must be attached');
   restoreFetch();
@@ -519,11 +519,11 @@ await test('production build points to the Cloudflare Worker, with no test hosts
     assert.ok(!/localhost|127\.0\.0\.1|0\.0\.0\.0/.test(text), `test host found in ${file}`);
   }
   const apiSrc = readFileSync(join(root, 'src/services/api.ts'), 'utf8');
-  assert.ok(apiSrc.includes('https://sayitforme-worker.sayitforme.workers.dev/api/generate'));
+  assert.ok(apiSrc.includes('https://sayitforme.pages.dev/api/generate'));
   assert.ok(apiSrc.includes('PRODUCTION_API_BASE_URL'));
 
   const envText = readFileSync(join(root, '.env'), 'utf8');
-  assert.ok(envText.includes('VITE_API_BASE_URL=https://sayitforme-worker.sayitforme.workers.dev/api/generate'));
+  assert.ok(envText.includes('VITE_API_BASE_URL=https://sayitforme.pages.dev/api/generate'));
 
   // Production/TestFlight builds must never silently switch to static mock replies.
   const appSrc = readFileSync(join(root, 'src/App.tsx'), 'utf8');

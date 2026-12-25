@@ -12,12 +12,12 @@ import {
  * VITE_API_BASE_URL (not API_BASE_URL) to override this value.
  */
 export const PRODUCTION_API_BASE_URL =
-  'https://sayitforme-worker.sayitforme.workers.dev/api/generate';
+  'https://sayitforme.pages.dev/api/generate';
 
 const envApiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').trim();
 export const API_BASE_URL = envApiBaseUrl || PRODUCTION_API_BASE_URL;
 
-/** Lightweight language-detection endpoint on the same Worker. */
+/** Lightweight language-detection endpoint (same origin, proxied to the Worker by Pages Functions). */
 export const DETECT_LANGUAGE_URL = API_BASE_URL.replace(
   /\/api\/generate\/?$/,
   '/api/detect-language'

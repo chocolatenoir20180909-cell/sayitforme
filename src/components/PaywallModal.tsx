@@ -447,9 +447,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({
             ) : isWebPreview ? (
               <span>Unlock Pro in Web Preview</span>
             ) : offerings ? (
-              <span>
-                {selectedPlan === 'annual' ? 'Subscribe Now' : 'Unlock Pro Access Now'}
-              </span>
+              <span>Subscribe Now</span>
             ) : (
               <span>Store Prices Unavailable</span>
             )}
