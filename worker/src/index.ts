@@ -85,7 +85,7 @@ function buildGeminiPayload(
 ): Record<string, unknown> {
   const generationConfig: Record<string, unknown> = {
     responseMimeType: 'application/json',
-    temperature: 0.8,
+    temperature: 0.4,
   };
   if (thinkingMode === 'level') {
     // Quick first-round drafts run "low" (fast); follow-ups / long notes / screenshots run "medium".
