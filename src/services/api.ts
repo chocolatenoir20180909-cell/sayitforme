@@ -108,19 +108,19 @@ const LOCAL_CJK_NEUTRAL_RE =
  * send the text to the cloud detector — never to a wrong reply language.
  */
 const SPANISH_LATIN_STOPWORDS = [
-  'el', 'la', 'los', 'las', 'que', 'para', 'por', 'con', 'una', 'pero', 'del', 'es', 'se', 'su', 'sus', 'lo', 'este', 'esta', 'tengo', 'quiero', 'necesito', 'favor', 'gracias', 'hola', 'buenos', 'buenas', 'porque', 'cuando', 'donde', 'muy', 'sin', 'sobre', 'entre', 'hasta', 'desde', 'todo', 'todos', 'como', 'tambien', 'dinero', 'semana', 'trabajar', 'pagar', 'jefe', 'contrato', 'alquiler', 'devolucion', 'precio', 'vendedor', 'comprador',
+  'el', 'la', 'los', 'las', 'que', 'para', 'por', 'una', 'pero', 'del', 'es', 'se', 'su', 'lo', 'este', 'esta', 'tengo', 'quiero', 'necesito', 'gracias', 'hola', 'buenos', 'buenas', 'porque', 'cuando', 'donde', 'muy', 'sobre', 'entre', 'hasta', 'desde', 'todo', 'todos', 'como', 'tambien', 'dinero', 'semana', 'trabajar', 'pagar', 'jefe', 'contrato', 'alquiler', 'devolucion', 'precio', 'vendedor', 'comprador',
 ] as const;
 
 const FRENCH_LATIN_STOPWORDS = [
-  'le', 'les', 'des', 'dans', 'pour', 'avec', 'mais', 'est', 'une', 'du', 'au', 'aux', 'ce', 'cette', 'ces', 'je', 'nous', 'vous', 'ils', 'elles', 'pas', 'sur', 'par', 'mon', 'mes', 'ton', 'ta', 'tes', 'sa', 'ses', 'qui', 'quoi', 'tout', 'tous', 'toute', 'faire', 'fait', 'avoir', 'bonjour', 'merci', 'beaucoup', 'votre', 'vos', 'notre', 'nos', 'leur', 'leurs', 'aussi', 'encore', 'alors', 'donc', 'comment', 'pourquoi', 'quand', 'oui', 'tres', 'argent', 'travail', 'semaine', 'proprietaire', 'remboursement', 'vendeur', 'prix',
+  'le', 'les', 'des', 'dans', 'pour', 'avec', 'mais', 'est', 'une', 'du', 'au', 'aux', 'ce', 'cette', 'ces', 'je', 'nous', 'vous', 'ils', 'elles', 'pas', 'sur', 'mon', 'mes', 'ta', 'tes', 'sa', 'ses', 'qui', 'quoi', 'tout', 'tous', 'toute', 'faire', 'fait', 'avoir', 'bonjour', 'merci', 'beaucoup', 'votre', 'vos', 'notre', 'nos', 'leur', 'leurs', 'aussi', 'alors', 'donc', 'pourquoi', 'quand', 'oui', 'tres', 'argent', 'travail', 'semaine', 'proprietaire', 'remboursement', 'vendeur', 'prix',
 ] as const;
 
 const GERMAN_LATIN_STOPWORDS = [
-  'der', 'die', 'das', 'und', 'nicht', 'mit', 'von', 'zu', 'auf', 'im', 'den', 'dem', 'ein', 'eine', 'einen', 'einem', 'einer', 'ist', 'sind', 'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'mein', 'meine', 'dein', 'deine', 'kein', 'keine', 'oder', 'aber', 'wenn', 'dass', 'wie', 'wer', 'bitte', 'danke', 'hallo', 'sehr', 'auch', 'noch', 'schon', 'nur', 'kann', 'mussen', 'wollen', 'mochte', 'geld', 'woche', 'arbeiten', 'zahlen', 'vermieter', 'erstattung', 'verkaeufer', 'preis',
+  'der', 'das', 'und', 'nicht', 'mit', 'von', 'zu', 'auf', 'dem', 'ein', 'eine', 'einen', 'einem', 'einer', 'ist', 'sind', 'ich', 'du', 'er', 'sie', 'es', 'wir', 'ihr', 'mein', 'meine', 'dein', 'deine', 'kein', 'keine', 'oder', 'aber', 'wenn', 'dass', 'wie', 'wer', 'bitte', 'danke', 'hallo', 'sehr', 'auch', 'noch', 'schon', 'nur', 'kann', 'mussen', 'wollen', 'mochte', 'geld', 'woche', 'arbeiten', 'zahlen', 'vermieter', 'erstattung', 'verkaeufer', 'preis',
 ] as const;
 
 const ITALIAN_LATIN_STOPWORDS = [
-  'il', 'lo', 'gli', 'un', 'uno', 'di', 'dello', 'della', 'dei', 'degli', 'delle', 'che', 'chi', 'non', 'per', 'tra', 'fra', 'ma', 'sono', 'sei', 'siamo', 'siete', 'ho', 'hai', 'ha', 'abbiamo', 'avete', 'hanno', 'questo', 'questa', 'quello', 'quella', 'mio', 'mia', 'tuo', 'tua', 'voglio', 'vorrei', 'bisogno', 'favore', 'grazie', 'ciao', 'buongiorno', 'anche', 'ancora', 'quando', 'dove', 'come', 'tutto', 'tutti', 'molto', 'soldi', 'settimana', 'lavorare', 'pagare', 'padrone', 'rimborso', 'venditore', 'prezzo',
+  'il', 'lo', 'gli', 'un', 'uno', 'di', 'dello', 'della', 'dei', 'degli', 'delle', 'che', 'chi', 'tra', 'fra', 'ma', 'sono', 'sei', 'siamo', 'siete', 'hai', 'abbiamo', 'avete', 'hanno', 'questo', 'questa', 'quello', 'quella', 'mio', 'mia', 'tuo', 'tua', 'voglio', 'vorrei', 'bisogno', 'favore', 'grazie', 'ciao', 'buongiorno', 'anche', 'ancora', 'quando', 'tutto', 'tutti', 'molto', 'soldi', 'settimana', 'lavorare', 'pagare', 'padrone', 'rimborso', 'venditore', 'prezzo',
 ] as const;
 
 const FOREIGN_LATIN_LANGUAGES: ReadonlyArray<{
